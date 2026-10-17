@@ -5,6 +5,7 @@ import fs from 'fs';
 import { env } from './config/env.js';
 import { testConnection, closeDatabaseConnection } from '../db/index.js';
 import { authRoutes, authRoutesConfig } from './routes/auth.routes.js';
+import { taskRoutes, taskRoutesConfig } from './routes/task.routes.js';
 
 // Create Fastify instance with native logger
 export const fastify = Fastify({
@@ -29,6 +30,7 @@ fastify.get('/health', async (request) => {
 
 // Register API routes
 fastify.register(authRoutes, authRoutesConfig);
+fastify.register(taskRoutes, taskRoutesConfig);
 
 // Serve static files from root public directory
 fastify.register(fastifyStatic, {
