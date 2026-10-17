@@ -2,14 +2,16 @@
   "name": "dailytick",
   "version": "1.0.0",
   "description": "DailyTick Todo List App with Eisenhower Matrix",
-  "main": "dist/index.js",
+  "main": "dist/src/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node dist/src/index.js",
+    "test:db": "tsx scripts/test-db.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
     "lint": "eslint src --ext .ts",
     "test": "vitest run"
   },
@@ -22,12 +24,11 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@fastify/static": "^7.0.0",
+    "@fastify/static": "^7.0.4",
     "bcryptjs": "^3.0.2",
-    "drizzle-orm": "^0.38.3",
-    "drizzle-zod": "^0.6.1",
     "dotenv": "^16.4.7",
-    "fastify": "^5.2.0",
+    "drizzle-orm": "^0.38.3",
+    "fastify": "^4.29.1",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.3",
     "zod": "^3.24.1"
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.8",
     "@types/node": "^22.10.5",
+    "@types/pg": "^8.23.1",
     "@typescript-eslint/eslint-plugin": "^8.26.0",
     "@typescript-eslint/parser": "^8.26.0",
     "drizzle-kit": "^0.30.2",
