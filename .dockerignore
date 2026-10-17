@@ -35,9 +35,11 @@ coverage
 .gemini
 scratch
 
-# Documentation & Local Scripts
+# Documentation, Screenshots & Submissions
 README.md
-scripts/test-db.ts
+docs
+screenshots
+*.md
 
 # Docker configuration files
 Dockerfile*
