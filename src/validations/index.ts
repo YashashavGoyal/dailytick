@@ -50,11 +50,8 @@ export const taskFilterSchema = z.object({
 });
 
 // ----------------------------------------------------
-// Eisenhower Matrix & Print Validations
+// Print Validations
 // ----------------------------------------------------
-export const EisenhowerCategory = z.enum(['do', 'decide', 'delegate', 'delete']);
-export type EisenhowerCategoryType = z.infer<typeof EisenhowerCategory>;
-
 export const printFormatSchema = z.object({
   format: z.enum(['simple', 'eisenhower']).default('simple'),
   includeCompleted: z.coerce.boolean().default(false),

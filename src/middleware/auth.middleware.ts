@@ -21,14 +21,3 @@ export async function authenticate(request: FastifyRequest, reply: FastifyReply)
 
   request.userId = payload.userId;
 }
-
-export async function optionalAuthenticate(request: FastifyRequest, _reply: FastifyReply) {
-  const token = AuthUtils.extractTokenFromHeader(request.headers.authorization);
-
-  if (token) {
-    const payload = AuthUtils.verifyToken(token);
-    if (payload) {
-      request.userId = payload.userId;
-    }
-  }
-}

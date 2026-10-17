@@ -7,7 +7,7 @@ import {
   taskFilterSchema,
   printFormatSchema,
 } from '../validations/index.js';
-import type { User, Task, EfficiencyMetric } from '../../db/schema.js';
+import type { User, Task } from '../../db/schema.js';
 
 // Extend FastifyRequest with userId
 declare module 'fastify' {
@@ -16,18 +16,9 @@ declare module 'fastify' {
   }
 }
 
-// User types
-export interface UserInput {
-  email: string;
-  username: string;
-  firstName?: string | null;
-  lastName?: string | null;
-}
-
 // Database select outputs derived directly from Drizzle schema
 export type UserOutput = Omit<User, 'passwordHash'>;
 export type TaskOutput = Task;
-export type EfficiencyMetricOutput = EfficiencyMetric;
 
 // Auth types
 export type RegisterInput = z.infer<typeof registerUserSchema>;

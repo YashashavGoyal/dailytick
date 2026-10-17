@@ -14,7 +14,6 @@ const envSchema = z.object({
     required_error: 'JWT_SECRET is required',
   }).min(16, 'JWT_SECRET must be at least 16 characters for security'),
   JWT_EXPIRES_IN: z.string().default('7d'),
-  FRONTEND_URL: z.string().url().default('http://localhost:3000'),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

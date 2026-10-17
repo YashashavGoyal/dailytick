@@ -66,10 +66,6 @@ export class AuthService {
     };
   }
 
-  static async verifyToken(token: string): Promise<{ userId: string } | null> {
-    return AuthUtils.verifyToken(token);
-  }
-
   static async getCurrentUser(userId: string) {
     const user = await UserRepository.findById(userId);
     if (!user) {
