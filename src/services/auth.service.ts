@@ -4,25 +4,33 @@ import type { RegisterInput, LoginInput, AuthResponse } from '../types/index.js'
 
 export class AuthService {
   static async register(userData: RegisterInput): Promise<AuthResponse> {
-    // Check if email already exists
+    // 1. Business logic: verify uniqueness
     const emailExists = await UserRepository.existsByEmail(userData.email);
     if (emailExists) {
       throw new Error('Email already registered');
     }
 
-    // Check if username already exists
     const usernameExists = await UserRepository.existsByUsername(userData.username);
     if (usernameExists) {
       throw new Error('Username already taken');
     }
 
-    // Create user in database
-    const user = await UserRepository.create(userData);
+    // 2. Business logic: hash password in AuthService
+    const passwordHash = await AuthUtils.hashPassword(userData.password);
 
-    // Generate token
+    // 3. Persist via repository
+    const user = await UserRepository.create({
+      email: userData.email,
+      username: userData.username,
+      passwordHash,
+      firstName: userData.firstName ?? null,
+      lastName: userData.lastName ?? null,
+    });
+
+    // 4. Generate token
     const token = AuthUtils.generateToken(user.id);
 
-    // Return user without password hash
+    // 5. Return sanitized user data
     const { passwordHash: _hash, ...userWithoutPassword } = user;
 
     return {
@@ -34,16 +42,22 @@ export class AuthService {
   static async login(credentials: LoginInput): Promise<AuthResponse> {
     const { email, password } = credentials;
 
-    // Verify credentials
-    const user = await UserRepository.verifyCredentials(email, password);
+    // 1. Retrieve user by email
+    const user = await UserRepository.findByEmail(email);
     if (!user) {
       throw new Error('Invalid email or password');
     }
 
-    // Generate token
+    // 2. Business logic: verify password hash in AuthService
+    const isValid = await AuthUtils.verifyPassword(password, user.passwordHash);
+    if (!isValid) {
+      throw new Error('Invalid email or password');
+    }
+
+    // 3. Generate token
     const token = AuthUtils.generateToken(user.id);
 
-    // Return user without password hash
+    // 4. Return sanitized user data
     const { passwordHash: _hash, ...userWithoutPassword } = user;
 
     return {
