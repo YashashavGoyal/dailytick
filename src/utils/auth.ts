@@ -30,6 +30,7 @@ export class AuthUtils {
     if (!authorizationHeader || !authorizationHeader.startsWith('Bearer ')) {
       return null;
     }
-    return authorizationHeader.substring(7);
+    const token = authorizationHeader.substring(7).trim();
+    return token || null;
   }
 }

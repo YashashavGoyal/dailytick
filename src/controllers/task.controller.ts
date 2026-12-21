@@ -1,4 +1,5 @@
 import { FastifyRequest, FastifyReply } from 'fastify';
+import { z } from 'zod';
 import { TaskService } from '../services/task.service.js';
 import {
   createTaskSchema,
@@ -6,6 +7,8 @@ import {
   taskFilterSchema,
   printFormatSchema,
 } from '../validations/index.js';
+
+const uuidSchema = z.string().uuid('Invalid task ID format');
 
 interface TaskParams {
   id: string;
@@ -82,6 +85,9 @@ export class TaskController {
     }
 
     const { id } = request.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return reply.status(400).send({ success: false, error: 'Invalid task ID format' });
+    }
     try {
       const task = await TaskService.getTaskById(id, userId);
       return reply.status(200).send({
@@ -196,6 +202,9 @@ export class TaskController {
     }
 
     const { id } = request.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return reply.status(400).send({ success: false, error: 'Invalid task ID format' });
+    }
 
     // Validate update body with Zod in controller
     const parseResult = updateTaskSchema.safeParse(request.body);
@@ -231,6 +240,9 @@ export class TaskController {
     }
 
     const { id } = request.params;
+    if (!uuidSchema.safeParse(id).success) {
+      return reply.status(400).send({ success: false, error: 'Invalid task ID format' });
+    }
     try {
       await TaskService.deleteTask(id, userId);
       return reply.status(200).send({

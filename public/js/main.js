@@ -5,10 +5,19 @@
 
 const API_BASE = '/api/v2';
 
+function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('dailytick_user') || 'null');
+  } catch {
+    localStorage.removeItem('dailytick_user');
+    return null;
+  }
+}
+
 // Application State
 const state = {
   token: localStorage.getItem('dailytick_token') || null,
-  user: JSON.parse(localStorage.getItem('dailytick_user') || 'null'),
+  user: getStoredUser(),
   currentTab: 'all',
   statusFilter: 'all',
   priorityFilter: '',
@@ -27,7 +36,7 @@ function showToast(message, type = 'success') {
   toast.className = `toast ${type}`;
   toast.innerHTML = `
     <i class="fa-solid fa-${type === 'success' ? 'circle-check' : 'circle-exclamation'}"></i>
-    <span>${message}</span>
+    <span>${escapeHTML(String(message))}</span>
   `;
 
   container.appendChild(toast);
@@ -140,6 +149,7 @@ function setAuthSession(token, user) {
 function logout() {
   state.token = null;
   state.user = null;
+  state.tasks = [];
   localStorage.removeItem('dailytick_token');
   localStorage.removeItem('dailytick_user');
   checkAuth();
@@ -181,8 +191,10 @@ async function fetchAndRender() {
     } else if (state.currentTab === 'efficiency') {
       await renderEfficiencyView();
     }
+    return true;
   } catch (err) {
     showToast(err.message, 'error');
+    return false;
   }
 }
 
@@ -274,17 +286,19 @@ async function renderEfficiencyView() {
   const stats = res.data;
   if (!stats) return;
 
-  // Circular gauge percentage
+  // Circular gauge percentage (weighted Efficiency Score)
   const gauge = document.getElementById('completionGauge');
   const rateText = document.getElementById('effRateText');
-  const rate = stats.completionRate || 0;
+  const score = stats.efficiencyScore ?? stats.completionRate ?? 0;
 
-  rateText.textContent = `${rate}%`;
-  gauge.style.background = `conic-gradient(var(--accent-primary) ${rate * 3.6}deg, var(--bg-surface-elevated) 0deg)`;
+  rateText.textContent = `${score}%`;
+  gauge.style.background = `conic-gradient(var(--accent-primary) ${score * 3.6}deg, var(--bg-surface-elevated) 0deg)`;
 
   document.getElementById('effCompletedText').textContent = stats.completedTasks;
   document.getElementById('effPendingText').textContent = stats.pendingTasks;
   document.getElementById('effTotalText').textContent = stats.totalTasks;
+  const onTimeEl = document.getElementById('effOnTimeText');
+  if (onTimeEl) onTimeEl.textContent = `${stats.onTimeRate ?? 0}%`;
 
   document.getElementById('effUrgentCount').textContent = stats.urgentPendingCount;
   document.getElementById('effImportantCount').textContent = stats.importantPendingCount;
@@ -349,9 +363,15 @@ function buildTaskItemHTML(task) {
 function formatDueDate(isoStr) {
   const d = new Date(isoStr);
   const now = new Date();
-  const diffDays = Math.ceil((d.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
-  if (diffDays < 0) return `Overdue (${d.toLocaleDateString()})`;
+  if (d.getTime() < now.getTime()) {
+    return `Overdue (${d.toLocaleDateString()})`;
+  }
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfDue = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffDays = Math.round((startOfDue.getTime() - startOfToday.getTime()) / (1000 * 60 * 60 * 24));
+
   if (diffDays === 0) return `Due Today (${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
   if (diffDays === 1) return `Due Tomorrow`;
   return `Due ${d.toLocaleDateString()}`;
@@ -476,6 +496,9 @@ document.getElementById('taskForm')?.addEventListener('submit', async (e) => {
       : null,
   };
 
+  const saveBtn = document.getElementById('btnSaveTask');
+  if (saveBtn) saveBtn.disabled = true;
+
   try {
     if (id) {
       await api(`/tasks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
@@ -490,6 +513,8 @@ document.getElementById('taskForm')?.addEventListener('submit', async (e) => {
     await fetchAndRender();
   } catch (err) {
     showToast(err.message, 'error');
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
   }
 });
 
@@ -685,8 +710,8 @@ document.addEventListener('DOMContentLoaded', () => {
   btnRefresh?.addEventListener('click', async () => {
     const icon = btnRefresh.querySelector('i');
     icon?.classList.add('fa-spin');
-    await fetchAndRender();
-    showToast('Synchronized with DailyTick');
+    const ok = await fetchAndRender();
+    if (ok) showToast('Synchronized with DailyTick');
     setTimeout(() => icon?.classList.remove('fa-spin'), 600);
   });
 
