@@ -7,6 +7,10 @@ vi.mock('../repositories/task.repository.js', () => ({
   TaskRepository: {
     findAllByUser: vi.fn(),
     findUrgent: vi.fn(),
+    findById: vi.fn(),
+    findMany: vi.fn(),
+    update: vi.fn(),
+    create: vi.fn(),
   },
 }));
 
@@ -135,5 +139,31 @@ describe('TaskService.getEfficiencyStats', () => {
     expect(stats.streak).toBeDefined();
     expect(stats.streak.heatmap).toHaveLength(30);
     expect(stats.dailyTrend).toHaveLength(7);
+  });
+
+  it('spawns next recurring task once and skips duplicate if already scheduled', async () => {
+    const existing = makeTask({
+      id: 'rec-1',
+      title: 'Daily Standup',
+      status: 'todo',
+      recurrence: 'daily',
+      plannedDate: '2026-12-21',
+    });
+    const completed = { ...existing, status: 'completed' as const, completedAt: new Date() };
+
+    vi.mocked(TaskRepository.findById).mockResolvedValue(existing);
+    vi.mocked(TaskRepository.update).mockResolvedValue(completed);
+    vi.mocked(TaskRepository.findMany).mockResolvedValue([]);
+
+    await TaskService.updateTask('rec-1', 'user-1', { status: 'completed' });
+    expect(TaskRepository.create).toHaveBeenCalledTimes(1);
+
+    // Second completion toggle when next day's task already exists
+    vi.mocked(TaskRepository.findMany).mockResolvedValue([
+      makeTask({ title: 'Daily Standup', recurrence: 'daily', plannedDate: '2026-12-22', status: 'todo' }),
+    ]);
+
+    await TaskService.updateTask('rec-1', 'user-1', { status: 'completed' });
+    expect(TaskRepository.create).toHaveBeenCalledTimes(1);
   });
 });

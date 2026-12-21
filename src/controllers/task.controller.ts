@@ -123,7 +123,7 @@ export class TaskController {
   }
 
   static async getTodayTasks(
-    request: FastifyRequest<{ Querystring: { date?: string } }>,
+    request: FastifyRequest<{ Querystring: { date?: string; tzOffset?: string } }>,
     reply: FastifyReply
   ) {
     const userId = request.userId;
@@ -136,8 +136,13 @@ export class TaskController {
       return reply.status(400).send({ success: false, error: 'Invalid date format (YYYY-MM-DD)' });
     }
 
+    const rawOffset = request.query?.tzOffset;
+    const tzOffset = rawOffset !== undefined && Number.isFinite(Number(rawOffset))
+      ? Number(rawOffset)
+      : undefined;
+
     try {
-      const tasks = await TaskService.getTodayTasks(userId, dateStr);
+      const tasks = await TaskService.getTodayTasks(userId, dateStr, tzOffset);
       return reply.status(200).send({
         success: true,
         data: tasks,
@@ -170,14 +175,22 @@ export class TaskController {
     }
   }
 
-  static async getEfficiencyStats(request: FastifyRequest, reply: FastifyReply) {
+  static async getEfficiencyStats(
+    request: FastifyRequest<{ Querystring: { tzOffset?: string } }>,
+    reply: FastifyReply
+  ) {
     const userId = request.userId;
     if (!userId) {
       return reply.status(401).send({ success: false, error: 'Unauthorized' });
     }
 
+    const rawOffset = request.query?.tzOffset;
+    const tzOffset = rawOffset !== undefined && Number.isFinite(Number(rawOffset))
+      ? Number(rawOffset)
+      : undefined;
+
     try {
-      const stats = await TaskService.getEfficiencyStats(userId);
+      const stats = await TaskService.getEfficiencyStats(userId, tzOffset);
       return reply.status(200).send({
         success: true,
         data: stats,

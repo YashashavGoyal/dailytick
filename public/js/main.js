@@ -189,13 +189,14 @@ async function fetchAndRender() {
     state.tasks = resTasks.data || [];
 
     const todayKey = getTodayDateKey();
+    const tzOffset = new Date().getTimezoneOffset();
 
     // 2. Fetch today, urgent, challenges, and efficiency/streak summary in parallel
     const [resToday, resUrgent, resChallenges, resStats] = await Promise.all([
-      api(`/tasks/today?date=${todayKey}`),
+      api(`/tasks/today?date=${todayKey}&tzOffset=${tzOffset}`),
       api('/tasks/urgent'),
       api(`/challenges?date=${todayKey}`),
-      api('/tasks/efficiency'),
+      api(`/tasks/efficiency?tzOffset=${tzOffset}`),
     ]);
 
     const todayTasks = resToday.data || [];
@@ -544,7 +545,7 @@ function buildTaskItemHTML(task) {
           <h4 class="task-title">${escapeHTML(task.title)}</h4>
           <div class="task-actions">
             ${!isCompleted ? `
-              <button class="btn-task-action" onclick="startFocusTimer('${task.id}', '${escapeHTML(task.title).replace(/'/g, "\\'")}', ${task.actualTime || 0})" title="Start Focus Timer">
+              <button class="btn-task-action" onclick="startFocusTimer('${task.id}', '${encodeURIComponent(task.title)}', ${task.actualTime || 0})" title="Start Focus Timer">
                 <i class="fa-solid fa-play"></i>
               </button>
             ` : ''}
@@ -839,8 +840,9 @@ function stopFocusInterval() {
   }
 }
 
-function startFocusTimer(taskId, taskTitle, baseActualTime = 0) {
+function startFocusTimer(taskId, encodedTaskTitle, baseActualTime = 0) {
   stopFocusInterval();
+  const taskTitle = decodeURIComponent(encodedTaskTitle || '');
   state.focus = {
     taskId,
     taskTitle,
@@ -1310,7 +1312,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    if (isTyping || !state.token) return;
+    if (isTyping || !state.token || document.querySelector('.modal-overlay.show')) return;
 
     if (e.key === 'n' || e.key === 'N') {
       e.preventDefault();

@@ -1,7 +1,14 @@
 import { ChallengeRepository } from '../repositories/challenge.repository.js';
 import type { ChallengeInput, ChallengeUpdateInput, DailyChallengeOutput } from '../types/index.js';
 
-export function getLocalDateKey(date = new Date()): string {
+export function getLocalDateKey(date = new Date(), tzOffsetMinutes?: number): string {
+  if (typeof tzOffsetMinutes === 'number' && Number.isFinite(tzOffsetMinutes)) {
+    const shifted = new Date(date.getTime() - tzOffsetMinutes * 60_000);
+    const year = shifted.getUTCFullYear();
+    const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(shifted.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
