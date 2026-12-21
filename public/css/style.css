@@ -2065,3 +2065,165 @@ body {
   text-decoration: line-through;
   color: var(--text-muted);
 }
+
+/* ====================================================
+   UI/UX Polish: Visual Hierarchy, Presets, Progress & Accessibility
+   ==================================================== */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.modal-card {
+  transform: translateY(8px) scale(0.985);
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.modal-overlay.show .modal-card {
+  transform: translateY(0) scale(1);
+}
+
+/* Eisenhower left-border color coding on task cards */
+.task-item {
+  border-left: 3px solid var(--border-subtle);
+}
+.task-item.q-do { border-left-color: var(--urgent-red); }
+.task-item.q-decide { border-left-color: var(--decide-blue); }
+.task-item.q-delegate { border-left-color: var(--important-amber); }
+.task-item.q-delete { border-left-color: var(--text-muted); }
+
+.badge-in-progress {
+  background: var(--decide-blue-bg);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+/* Quick-capture syntax hints & kbd shortcuts */
+.quick-hints-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: -4px 0 14px;
+  padding: 0 4px;
+}
+
+.quick-hints-chips,
+.challenge-presets-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.challenge-presets-row {
+  margin: -8px 0 16px;
+}
+
+.hint-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.hint-chip,
+.preset-chip {
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  padding: 3px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.preset-chip {
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.hint-chip:hover,
+.preset-chip:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.kbd-hints {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.kbd-hints kbd {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+/* My Day Progress Bar */
+.today-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.today-progress-track {
+  flex: 1;
+  max-width: 260px;
+  height: 7px;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.today-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--important-amber), var(--accent-primary));
+  transition: width 0.3s ease;
+}
+
+.today-progress-text {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.matrix-item-title.clickable {
+  cursor: pointer;
+}
+
+.matrix-item-title.clickable:hover {
+  color: var(--accent-primary);
+}
+
+/* Custom subtle scrollbars */
+.search-results-list::-webkit-scrollbar,
+.matrix-task-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.search-results-list::-webkit-scrollbar-thumb,
+.matrix-task-list::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: var(--radius-full);
+}
+
+@media (max-width: 640px) {
+  .kbd-hints {
+    display: none;
+  }
+  .task-item {
+    padding: 12px;
+  }
+}

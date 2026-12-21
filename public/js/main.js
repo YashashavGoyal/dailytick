@@ -344,9 +344,10 @@ function renderMatrixBox(elementId, items = []) {
             ${task.status === 'completed' ? '<i class="fa-solid fa-check" style="font-size: 11px;"></i>' : ''}
           </div>
         </button>
-        <span class="matrix-item-title">${escapeHTML(task.title)}</span>
+        <span class="matrix-item-title clickable" onclick="openEditTaskModal('${task.id}')" title="Click to edit">${escapeHTML(task.title)}</span>
       </div>
       <div class="task-actions">
+        <span class="badge badge-priority" style="font-size: 0.65rem;">P${task.priority}</span>
         <button class="btn-task-action" onclick="openEditTaskModal('${task.id}')" title="Edit">
           <i class="fa-solid fa-pen"></i>
         </button>
@@ -364,6 +365,23 @@ function renderMatrixBox(elementId, items = []) {
 function renderTodayTasksList(tasks) {
   const container = document.getElementById('todayTasksList');
   if (!container) return;
+
+  const titleEl = document.getElementById('todayDateTitle');
+  if (titleEl) {
+    const todayLabel = new Date().toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
+    titleEl.textContent = `My Day — ${todayLabel}`;
+  }
+
+  const doneCount = tasks.filter((t) => t.status === 'completed').length;
+  const pct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+  const barEl = document.getElementById('todayProgressBar');
+  const textEl = document.getElementById('todayProgressText');
+  if (barEl) barEl.style.width = `${pct}%`;
+  if (textEl) textEl.textContent = `${doneCount} of ${tasks.length} completed (${pct}%)`;
 
   if (tasks.length === 0) {
     container.innerHTML = `
@@ -531,9 +549,17 @@ function buildTaskItemHTML(task) {
   const isCompleted = task.status === 'completed';
   const dueDateStr = task.dueDate ? formatDueDate(task.dueDate) : null;
   const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && !isCompleted;
+  const quadrantClass =
+    task.isImportant && task.isUrgent
+      ? 'q-do'
+      : task.isImportant
+        ? 'q-decide'
+        : task.isUrgent
+          ? 'q-delegate'
+          : 'q-delete';
 
   return `
-    <div class="task-item ${isCompleted ? 'completed' : ''}" id="task-${task.id}">
+    <div class="task-item ${quadrantClass} ${isCompleted ? 'completed' : ''}" id="task-${task.id}">
       <button class="task-check-btn" onclick="toggleTaskStatus('${task.id}', '${task.status}')">
         <div class="checkbox-circle">
           ${isCompleted ? '<i class="fa-solid fa-check" style="font-size: 12px;"></i>' : ''}
@@ -578,6 +604,8 @@ function buildTaskItemHTML(task) {
           </button>
 
           <span class="badge badge-priority">Priority ${task.priority}</span>
+
+          ${task.status === 'in_progress' ? `<span class="badge badge-in-progress"><i class="fa-solid fa-spinner"></i> In Progress</span>` : ''}
 
           ${dueDateStr ? `<span class="badge badge-due ${isOverdue ? 'overdue' : ''}"><i class="fa-regular fa-calendar"></i> ${dueDateStr}</span>` : ''}
 
@@ -771,6 +799,31 @@ document.getElementById('taskForm')?.addEventListener('submit', async (e) => {
 });
 
 // ----------------------------------------------------
+function insertQuickToken(token) {
+  const input = document.getElementById('quickAddInput');
+  if (!input) return;
+  const current = input.value.trim();
+  input.value = current ? `${current} ${token} ` : `${token} `;
+  input.focus();
+}
+
+async function applyChallengePreset(title, targetCount = 1) {
+  try {
+    await api('/challenges', {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        challengeDate: getTodayDateKey(),
+        targetCount,
+      }),
+    });
+    showToast(`Challenge "${title}" added!`);
+    await fetchAndRender();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
 // ----------------------------------------------------
 // My Day, Daily Challenges, Focus Timer & Quick Capture
 // ----------------------------------------------------
