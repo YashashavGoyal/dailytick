@@ -866,6 +866,51 @@ function startFocusTimer(taskId, taskTitle, baseActualTime = 0) {
   }, 1000);
 }
 
+function openGlobalSearchModal() {
+  const input = document.getElementById('globalSearchInput');
+  const resultsEl = document.getElementById('globalSearchResults');
+  if (!input || !resultsEl) return;
+
+  input.value = '';
+  resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--text-muted); padding: 8px 0;">Type to search across all your tasks...</p>`;
+  openModal('searchModal');
+  setTimeout(() => input.focus(), 50);
+}
+
+async function runGlobalSearch(query) {
+  const resultsEl = document.getElementById('globalSearchResults');
+  if (!resultsEl) return;
+
+  const trimmed = query.trim();
+  if (!trimmed) {
+    resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--text-muted); padding: 8px 0;">Type to search across all your tasks...</p>`;
+    return;
+  }
+
+  try {
+    const res = await api(`/tasks?search=${encodeURIComponent(trimmed)}`);
+    const items = res.data || [];
+    if (items.length === 0) {
+      resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--text-muted); padding: 8px 0;">No matching tasks found.</p>`;
+      return;
+    }
+
+    resultsEl.innerHTML = items
+      .slice(0, 12)
+      .map(
+        (t) => `
+        <div class="search-result-item ${t.status === 'completed' ? 'completed' : ''}" onclick="closeModal('searchModal'); openEditTaskModal('${t.id}')">
+          <span class="search-result-title">${escapeHTML(t.title)}</span>
+          <span class="badge badge-priority">${t.status === 'completed' ? 'Done' : `P${t.priority}`}</span>
+        </div>
+      `
+      )
+      .join('');
+  } catch (err) {
+    resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--urgent-red); padding: 8px 0;">${escapeHTML(err.message)}</p>`;
+  }
+}
+
 // Print Options & Formats
 // ----------------------------------------------------
 document.getElementById('btnPrint')?.addEventListener('click', () => {
@@ -1243,7 +1288,16 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('focusTimerBar').style.display = 'none';
   });
 
-  // Keyboard Shortcuts (N = New Task, / = Search, Esc = Close Modals)
+  // Global Search Modal Input
+  let globalSearchTimeout = null;
+  document.getElementById('globalSearchInput')?.addEventListener('input', (e) => {
+    clearTimeout(globalSearchTimeout);
+    globalSearchTimeout = setTimeout(() => {
+      runGlobalSearch(e.target.value);
+    }, 200);
+  });
+
+  // Keyboard Shortcuts (N = New Task, / = Search or Quick Search Modal, Esc = Close Modals)
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
@@ -1263,7 +1317,11 @@ document.addEventListener('DOMContentLoaded', () => {
       openCreateTaskModal();
     } else if (e.key === '/') {
       e.preventDefault();
-      document.getElementById('taskSearchInput')?.focus();
+      if (state.currentTab === 'all') {
+        document.getElementById('taskSearchInput')?.focus();
+      } else {
+        openGlobalSearchModal();
+      }
     }
   });
 });
