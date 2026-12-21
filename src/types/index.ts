@@ -6,8 +6,10 @@ import {
   updateTaskSchema,
   taskFilterSchema,
   printFormatSchema,
+  createChallengeSchema,
+  updateChallengeSchema,
 } from '../validations/index.js';
-import type { User, Task } from '../../db/schema.js';
+import type { User, Task, DailyChallenge } from '../../db/schema.js';
 
 // Extend FastifyRequest with userId
 declare module 'fastify' {
@@ -19,6 +21,7 @@ declare module 'fastify' {
 // Database select outputs derived directly from Drizzle schema
 export type UserOutput = Omit<User, 'passwordHash'>;
 export type TaskOutput = Task;
+export type DailyChallengeOutput = DailyChallenge;
 
 // Auth types
 export type RegisterInput = z.infer<typeof registerUserSchema>;
@@ -49,6 +52,30 @@ export interface EisenhowerMatrix {
   [EisenhowerCategory.DELETE]: TaskOutput[];
 }
 
+export interface HeatmapDay {
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface StreakStats {
+  currentStreak: number;
+  bestStreak: number;
+  totalActiveDays: number;
+  todayCompletedTasks: number;
+  todayCompletedChallenges: number;
+  graceDayUsed: boolean;
+  heatmap: HeatmapDay[];
+}
+
+export interface DailyTrendPoint {
+  date: string;
+  tasksCompleted: number;
+  tasksCreated: number;
+  completionRate: number;
+  totalTimeSpent: number;
+}
+
 // Efficiency analytics types
 export interface EfficiencyStats {
   totalTasks: number;
@@ -63,7 +90,16 @@ export interface EfficiencyStats {
   urgentPendingCount: number;
   importantPendingCount: number;
   overdueTasksCount: number;
+  todayCompletedTasks: number;
+  todayCreatedTasks: number;
+  estimationAccuracy: number | null;
+  streak: StreakStats;
+  dailyTrend: DailyTrendPoint[];
 }
+
+// Daily Challenge types
+export type ChallengeInput = z.infer<typeof createChallengeSchema>;
+export type ChallengeUpdateInput = z.infer<typeof updateChallengeSchema>;
 
 // Print format types
 export type PrintOptions = z.infer<typeof printFormatSchema>;

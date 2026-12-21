@@ -122,6 +122,34 @@ export class TaskController {
     }
   }
 
+  static async getTodayTasks(
+    request: FastifyRequest<{ Querystring: { date?: string } }>,
+    reply: FastifyReply
+  ) {
+    const userId = request.userId;
+    if (!userId) {
+      return reply.status(401).send({ success: false, error: 'Unauthorized' });
+    }
+
+    const dateStr = request.query?.date;
+    if (dateStr && !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      return reply.status(400).send({ success: false, error: 'Invalid date format (YYYY-MM-DD)' });
+    }
+
+    try {
+      const tasks = await TaskService.getTodayTasks(userId, dateStr);
+      return reply.status(200).send({
+        success: true,
+        data: tasks,
+      });
+    } catch (error: any) {
+      return reply.status(500).send({
+        success: false,
+        error: error.message || 'Failed to retrieve today tasks',
+      });
+    }
+  }
+
   static async getEisenhowerMatrix(request: FastifyRequest, reply: FastifyReply) {
     const userId = request.userId;
     if (!userId) {

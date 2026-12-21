@@ -35,6 +35,10 @@
 
       <!-- Authenticated User Actions -->
       <div id="authNav" class="auth-nav" style="display: none;">
+        <div class="streak-pill" id="headerStreakPill" title="Current Daily Streak">
+          <i class="fa-solid fa-fire"></i>
+          <span id="headerStreakCount">0d</span>
+        </div>
         <div class="header-actions">
           <button id="btnRefresh" class="btn btn-icon" title="Refresh & Sync Tasks">
             <i class="fa-solid fa-arrows-rotate"></i>
@@ -112,12 +116,41 @@
 
   <!-- ================= AUTHENTICATED APP WORKSPACE ================= -->
   <main id="appView" class="app-workspace container" style="display: none;">
+    <!-- Active Focus Timer Bar -->
+    <div id="focusTimerBar" class="focus-timer-bar" style="display: none;">
+      <div class="focus-timer-info">
+        <span class="focus-dot"></span>
+        <div>
+          <span class="focus-label">Focusing on:</span>
+          <strong id="focusTaskTitle">Task</strong>
+        </div>
+      </div>
+      <div class="focus-timer-controls">
+        <span id="focusTimerDisplay" class="focus-timer-clock">25:00</span>
+        <button type="button" id="btnFocusPause" class="btn btn-secondary btn-sm">
+          <i class="fa-solid fa-pause"></i> Pause
+        </button>
+        <button type="button" id="btnFocusFinish" class="btn btn-primary btn-sm">
+          <i class="fa-solid fa-check"></i> Log &amp; Stop
+        </button>
+        <button type="button" id="btnFocusCancel" class="btn-task-action" title="Discard Timer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+
     <!-- Navigation Tabs -->
     <nav class="dashboard-tabs">
       <button class="tab-btn active" data-tab="all">
         <i class="fa-solid fa-list-check"></i>
         <span>All Tasks</span>
         <span class="counter-badge" id="countAll">0</span>
+      </button>
+
+      <button class="tab-btn" data-tab="today">
+        <i class="fa-solid fa-sun"></i>
+        <span>My Day</span>
+        <span class="counter-badge" id="countToday">0</span>
       </button>
 
       <button class="tab-btn" data-tab="urgent">
@@ -131,14 +164,31 @@
         <span>Eisenhower Matrix</span>
       </button>
 
+      <button class="tab-btn" data-tab="challenges">
+        <i class="fa-solid fa-trophy"></i>
+        <span>Daily Challenges</span>
+        <span class="counter-badge" id="countChallenges">0</span>
+      </button>
+
       <button class="tab-btn" data-tab="efficiency">
         <i class="fa-solid fa-chart-line"></i>
-        <span>Efficiency Stats</span>
+        <span>Efficiency &amp; Streaks</span>
       </button>
     </nav>
 
     <!-- TAB 1: ALL TASKS VIEW -->
     <section id="tabAll" class="tab-content active">
+      <!-- Quick Capture Bar -->
+      <form id="quickAddForm" class="quick-add-bar">
+        <i class="fa-solid fa-bolt quick-add-icon"></i>
+        <input
+          type="text"
+          id="quickAddInput"
+          placeholder="Quick add: Buy groceries !urgent *important #home ~15m @today (Press Enter)"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary btn-sm">Add</button>
+      </form>
       <!-- Search & Filters Toolbar -->
       <div class="toolbar-card">
         <div class="search-box">
@@ -169,6 +219,20 @@
       <div class="tasks-container" id="tasksList">
         <!-- Rendered dynamically -->
       </div>
+    </section>
+
+    <!-- TAB 1B: MY DAY / TODAY'S PLAN VIEW -->
+    <section id="tabToday" class="tab-content">
+      <div class="today-banner">
+        <div>
+          <h3><i class="fa-solid fa-sun"></i> Today's Plan</h3>
+          <p id="todayDateSubtitle">Focus on what matters today. Pin tasks with the sun icon or set a due date for today.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openCreateTaskModal({ plannedToday: true })">
+          <i class="fa-solid fa-plus"></i> Plan Task for Today
+        </button>
+      </div>
+      <div class="tasks-container" id="todayTasksList"></div>
     </section>
 
     <!-- TAB 2: URGENT & DEADLINES VIEW -->
@@ -253,6 +317,47 @@
       </div>
     </section>
 
+    <!-- TAB 3B: DAILY CHALLENGES VIEW -->
+    <section id="tabChallenges" class="tab-content">
+      <div class="challenges-header-card">
+        <div>
+          <h3><i class="fa-solid fa-trophy"></i> Daily 1-Day Challenges</h3>
+          <p>Set personal targets to conquer today. Challenges reset daily to keep you sharp.</p>
+        </div>
+        <div class="challenge-summary-chip">
+          <strong id="challengeDoneCount">0</strong> / <span id="challengeTotalCount">0</span> Completed Today
+        </div>
+      </div>
+
+      <form id="challengeForm" class="challenge-create-form">
+        <input
+          type="text"
+          id="challengeTitleInput"
+          placeholder="New 1-day challenge (e.g., Finish 3 Q1 tasks, No social media before 6 PM)"
+          required
+          maxlength="255"
+        />
+        <input
+          type="number"
+          id="challengeTargetInput"
+          min="1"
+          max="100"
+          value="1"
+          title="Target count (e.g. 1 for single check, 3 for 3 reps)"
+        />
+        <button type="submit" class="btn btn-primary">
+          <i class="fa-solid fa-plus"></i> Add Challenge
+        </button>
+      </form>
+
+      <div class="challenges-list" id="todayChallengesList"></div>
+
+      <div class="challenges-history-section" id="challengesHistorySection" style="display: none;">
+        <h4>Recent Challenge History</h4>
+        <div class="challenges-list" id="historyChallengesList"></div>
+      </div>
+    </section>
+
     <!-- TAB 4: EFFICIENCY METRICS VIEW -->
     <section id="tabEfficiency" class="tab-content">
       <div class="efficiency-dashboard">
@@ -274,8 +379,44 @@
               <span class="metric-chip"><i class="fa-solid fa-clock"></i> <strong id="effPendingText">0</strong> Pending</span>
               <span class="metric-chip"><i class="fa-solid fa-layer-group"></i> <strong id="effTotalText">0</strong> Total</span>
               <span class="metric-chip"><i class="fa-solid fa-bullseye"></i> <strong id="effOnTimeText">0%</strong> On-Time</span>
+              <span class="metric-chip"><i class="fa-solid fa-crosshairs"></i> <strong id="effEstAccText">—</strong> Est. Accuracy</span>
             </div>
           </div>
+        </div>
+
+        <!-- Streak & 30-Day Heatmap -->
+        <div class="streak-dashboard-card">
+          <div class="streak-stats-row">
+            <div class="streak-stat-box">
+              <span class="streak-stat-value" id="streakCurrentText">0</span>
+              <span class="streak-stat-label"><i class="fa-solid fa-fire"></i> Current Streak (days)</span>
+            </div>
+            <div class="streak-stat-box">
+              <span class="streak-stat-value" id="streakBestText">0</span>
+              <span class="streak-stat-label"><i class="fa-solid fa-crown"></i> Best Streak</span>
+            </div>
+            <div class="streak-stat-box">
+              <span class="streak-stat-value" id="streakActiveDaysText">0</span>
+              <span class="streak-stat-label"><i class="fa-solid fa-calendar-check"></i> Active Days</span>
+            </div>
+            <div class="streak-stat-box">
+              <span class="streak-stat-value" id="streakTodayText">0</span>
+              <span class="streak-stat-label"><i class="fa-solid fa-bolt"></i> Done Today</span>
+            </div>
+          </div>
+          <div class="heatmap-wrapper">
+            <div class="heatmap-header">
+              <span>30-Day Consistency Heatmap</span>
+              <span id="streakGraceLabel" class="grace-pill"></span>
+            </div>
+            <div class="heatmap-grid" id="activityHeatmap"></div>
+          </div>
+        </div>
+
+        <!-- 7-Day Efficiency Trend -->
+        <div class="trend-card">
+          <h4><i class="fa-solid fa-chart-column"></i> Last 7 Days Activity</h4>
+          <div class="trend-bars" id="dailyTrendChart"></div>
         </div>
 
         <!-- Stat Cards Grid -->
@@ -402,6 +543,27 @@
           <div class="form-group">
             <label for="taskTags">Tags (comma-separated)</label>
             <input type="text" id="taskTags" placeholder="e.g. work, deep-focus" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="taskRecurrence">Repeat Habit</label>
+            <select id="taskRecurrence">
+              <option value="none">Does not repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays (Mon–Fri)</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="display: flex; align-items: flex-end; padding-bottom: 6px;">
+            <label class="checkbox-pill" style="width: 100%;">
+              <input type="checkbox" id="taskPlanToday" />
+              <span class="pill-badge pill-important" style="width: 100%; justify-content: center;">
+                <i class="fa-solid fa-sun"></i> Add to My Day
+              </span>
+            </label>
           </div>
         </div>
 

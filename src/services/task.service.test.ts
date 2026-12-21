@@ -23,6 +23,8 @@ function makeTask(overrides: Partial<TaskOutput> = {}): TaskOutput {
     priority: 3,
     dueDate: null,
     completedAt: null,
+    plannedDate: null,
+    recurrence: 'none',
     tags: [],
     estimatedTime: null,
     actualTime: null,
@@ -130,5 +132,8 @@ describe('TaskService.getEfficiencyStats', () => {
 
     const stats = await TaskService.getEfficiencyStats('user-1');
     expect(stats.urgentPendingCount).toBe(1); // far-q2 (>3 days) is not counted as urgent
+    expect(stats.streak).toBeDefined();
+    expect(stats.streak.heatmap).toHaveLength(30);
+    expect(stats.dailyTrend).toHaveLength(7);
   });
 });

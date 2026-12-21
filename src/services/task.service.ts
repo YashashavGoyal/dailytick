@@ -1,14 +1,138 @@
 import { TaskRepository } from '../repositories/task.repository.js';
+import { ChallengeRepository } from '../repositories/challenge.repository.js';
+import { EfficiencyRepository } from '../repositories/efficiency.repository.js';
+import { getLocalDateKey } from './challenge.service.js';
 import {
   type TaskInput,
   type TaskUpdateInput,
   type TaskFilters,
   type TaskOutput,
+  type DailyChallengeOutput,
   type EisenhowerMatrix,
   type EfficiencyStats,
+  type StreakStats,
+  type HeatmapDay,
+  type DailyTrendPoint,
   type PrintOptions,
   EisenhowerCategory,
 } from '../types/index.js';
+
+function addRecurrenceDays(base: Date, recurrence: 'daily' | 'weekdays' | 'weekly'): Date {
+  const next = new Date(base);
+  if (recurrence === 'daily') {
+    next.setDate(next.getDate() + 1);
+  } else if (recurrence === 'weekly') {
+    next.setDate(next.getDate() + 7);
+  } else if (recurrence === 'weekdays') {
+    next.setDate(next.getDate() + 1);
+    while (next.getDay() === 0 || next.getDay() === 6) {
+      next.setDate(next.getDate() + 1);
+    }
+  }
+  return next;
+}
+
+function buildStreakStats(
+  completedTasks: TaskOutput[],
+  challenges: DailyChallengeOutput[],
+  now: Date
+): StreakStats {
+  const activityMap = new Map<string, number>();
+
+  for (const t of completedTasks) {
+    const dt = t.completedAt ? new Date(t.completedAt) : new Date(t.updatedAt);
+    const key = getLocalDateKey(dt);
+    activityMap.set(key, (activityMap.get(key) || 0) + 1);
+  }
+
+  let todayCompletedChallenges = 0;
+  const todayKey = getLocalDateKey(now);
+
+  for (const c of challenges) {
+    if (c.isCompleted) {
+      const key = c.completedAt ? getLocalDateKey(new Date(c.completedAt)) : c.challengeDate;
+      activityMap.set(key, (activityMap.get(key) || 0) + 1);
+      if (key === todayKey) todayCompletedChallenges++;
+    }
+  }
+
+  const todayCompletedTasks = completedTasks.filter((t) => {
+    const dt = t.completedAt ? new Date(t.completedAt) : new Date(t.updatedAt);
+    return getLocalDateKey(dt) === todayKey;
+  }).length;
+
+  // 30-day heatmap
+  const heatmap: HeatmapDay[] = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const key = getLocalDateKey(d);
+    const count = activityMap.get(key) || 0;
+    const level: 0 | 1 | 2 | 3 | 4 =
+      count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 5 ? 3 : 4;
+    heatmap.push({ date: key, count, level });
+  }
+
+  // Current streak (with 1 grace day in the last 7 days if yesterday was missed but day before wasn't)
+  let currentStreak = 0;
+  let graceDayUsed = false;
+  let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  // If today has 0 activity so far, start checking from yesterday without breaking streak
+  if ((activityMap.get(getLocalDateKey(cursor)) || 0) === 0) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  let missedInWindow = 0;
+  for (let i = 0; i < 365; i++) {
+    const key = getLocalDateKey(cursor);
+    const count = activityMap.get(key) || 0;
+    if (count > 0) {
+      currentStreak++;
+      missedInWindow = 0;
+    } else if (!graceDayUsed && i > 0 && currentStreak > 0 && missedInWindow === 0) {
+      // Allow 1 rest/grace day if there's an active day right before it
+      const prev = new Date(cursor);
+      prev.setDate(prev.getDate() - 1);
+      if ((activityMap.get(getLocalDateKey(prev)) || 0) > 0) {
+        graceDayUsed = true;
+        missedInWindow = 1;
+      } else {
+        break;
+      }
+    } else {
+      break;
+    }
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  // Best streak across all recorded active days
+  const sortedDates = Array.from(activityMap.keys()).sort();
+  let bestStreak = 0;
+  let run = 0;
+  let prevTime: number | null = null;
+
+  for (const dateStr of sortedDates) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const time = new Date(y, m - 1, d).getTime();
+    if (prevTime !== null && Math.round((time - prevTime) / 86_400_000) === 1) {
+      run++;
+    } else {
+      run = 1;
+    }
+    if (run > bestStreak) bestStreak = run;
+    prevTime = time;
+  }
+
+  return {
+    currentStreak,
+    bestStreak: Math.max(bestStreak, currentStreak),
+    totalActiveDays: activityMap.size,
+    todayCompletedTasks,
+    todayCompletedChallenges,
+    graceDayUsed,
+    heatmap,
+  };
+}
 
 export class TaskService {
   static async createTask(userId: string, data: TaskInput): Promise<TaskOutput> {
@@ -29,6 +153,23 @@ export class TaskService {
 
   static async getUrgentTasks(userId: string): Promise<TaskOutput[]> {
     return await TaskRepository.findUrgent(userId);
+  }
+
+  static async getTodayTasks(userId: string, todayStr?: string): Promise<TaskOutput[]> {
+    const allTasks = await TaskRepository.findAllByUser(userId);
+    const now = new Date();
+    const targetDate = todayStr || getLocalDateKey(now);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    return allTasks.filter((t) => {
+      if (t.status === 'completed') {
+        const doneDate = t.completedAt ? getLocalDateKey(new Date(t.completedAt)) : null;
+        return doneDate === targetDate || t.plannedDate === targetDate;
+      }
+      if (t.plannedDate === targetDate) return true;
+      if (t.dueDate && new Date(t.dueDate) <= endOfToday) return true;
+      return false;
+    });
   }
 
   static async getEisenhowerMatrix(userId: string): Promise<EisenhowerMatrix> {
@@ -161,6 +302,81 @@ export class TaskService {
           : 0;
     }
 
+    // Estimation accuracy (for completed tasks having both estimatedTime and actualTime)
+    const tasksWithBothTimes = completedTasks.filter(
+      (t) => t.estimatedTime && t.estimatedTime > 0 && t.actualTime && t.actualTime > 0
+    );
+    let estimationAccuracy: number | null = null;
+    if (tasksWithBothTimes.length > 0) {
+      const totalAcc = tasksWithBothTimes.reduce((sum, t) => {
+        const est = t.estimatedTime!;
+        const act = t.actualTime!;
+        const acc = Math.max(0, 100 - (Math.abs(act - est) / est) * 100);
+        return sum + acc;
+      }, 0);
+      estimationAccuracy = Math.round(totalAcc / tasksWithBothTimes.length);
+    }
+
+    // Streak & 30-day activity heatmap (tasks + daily challenges)
+    let challenges: DailyChallengeOutput[] = [];
+    try {
+      challenges = await ChallengeRepository.findAllByUser(userId);
+    } catch {
+      challenges = [];
+    }
+    const streak = buildStreakStats(completedTasks, challenges, now);
+
+    // Today's counts & 7-day trend
+    const todayKey = getLocalDateKey(now);
+    const todayCreatedTasks = allTasks.filter(
+      (t) => getLocalDateKey(new Date(t.createdAt)) === todayKey
+    ).length;
+
+    const todayTotalTimeSpent = completedTasks
+      .filter((t) => {
+        const dt = t.completedAt ? new Date(t.completedAt) : new Date(t.updatedAt);
+        return getLocalDateKey(dt) === todayKey;
+      })
+      .reduce((sum, t) => sum + (t.actualTime || t.estimatedTime || 0), 0);
+
+    // Persist today's snapshot in efficiency_metrics
+    try {
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      await EfficiencyRepository.upsertDailyMetric(userId, todayStart, {
+        tasksCompleted: streak.todayCompletedTasks,
+        tasksCreated: todayCreatedTasks,
+        totalTimeSpent: todayTotalTimeSpent,
+        completionRate: efficiencyScore,
+        averageTaskTime: averageCompletionTime,
+      });
+    } catch {
+      // Non-fatal if efficiency_metrics table is unavailable or mocked in tests
+    }
+
+    const dailyTrend: DailyTrendPoint[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = getLocalDateKey(d);
+      const dayCompleted = completedTasks.filter((t) => {
+        const dt = t.completedAt ? new Date(t.completedAt) : new Date(t.updatedAt);
+        return getLocalDateKey(dt) === key;
+      });
+      const dayCreated = allTasks.filter(
+        (t) => getLocalDateKey(new Date(t.createdAt)) === key
+      ).length;
+      const dayTime = dayCompleted.reduce(
+        (sum, t) => sum + (t.actualTime || t.estimatedTime || 0),
+        0
+      );
+      dailyTrend.push({
+        date: key,
+        tasksCompleted: dayCompleted.length,
+        tasksCreated: dayCreated,
+        completionRate: dayCreated > 0 ? Math.min(100, Math.round((dayCompleted.length / dayCreated) * 100)) : dayCompleted.length > 0 ? 100 : 0,
+        totalTimeSpent: dayTime,
+      });
+    }
+
     return {
       totalTasks,
       completedTasks: completedCount,
@@ -174,6 +390,11 @@ export class TaskService {
       urgentPendingCount,
       importantPendingCount,
       overdueTasksCount,
+      todayCompletedTasks: streak.todayCompletedTasks,
+      todayCreatedTasks,
+      estimationAccuracy,
+      streak,
+      dailyTrend,
     };
   }
 
@@ -222,10 +443,48 @@ export class TaskService {
     userId: string,
     data: TaskUpdateInput
   ): Promise<TaskOutput> {
+    const existing = await TaskRepository.findById(id, userId);
+    if (!existing) {
+      throw new Error('Task not found or unauthorized');
+    }
+
     const updated = await TaskRepository.update(id, userId, data);
     if (!updated) {
       throw new Error('Task not found or unauthorized');
     }
+
+    // Spawn next occurrence when a recurring task transitions to completed
+    if (
+      data.status === 'completed' &&
+      existing.status !== 'completed' &&
+      updated.recurrence !== 'none'
+    ) {
+      const nextDueDate = updated.dueDate
+        ? addRecurrenceDays(new Date(updated.dueDate), updated.recurrence)
+        : null;
+      const basePlanned = updated.plannedDate
+        ? new Date(`${updated.plannedDate}T00:00:00`)
+        : new Date();
+      const nextPlannedDate = getLocalDateKey(
+        addRecurrenceDays(basePlanned, updated.recurrence)
+      );
+
+      await TaskRepository.create(userId, {
+        title: updated.title,
+        description: updated.description,
+        isImportant: updated.isImportant,
+        isUrgent: updated.isUrgent,
+        status: 'todo',
+        priority: updated.priority,
+        dueDate: nextDueDate,
+        plannedDate: nextPlannedDate,
+        recurrence: updated.recurrence,
+        tags: updated.tags ?? [],
+        estimatedTime: updated.estimatedTime,
+        actualTime: null,
+      });
+    }
+
     return updated;
   }
 
