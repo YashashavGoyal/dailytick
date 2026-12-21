@@ -110,4 +110,25 @@ describe('TaskService.getEfficiencyStats', () => {
     expect(lowImpactStats.overdueTasksCount).toBe(1);
     expect(lowImpactStats.urgentPendingCount).toBe(1);
   });
+
+  it('sorts pending tasks before completed tasks in getEisenhowerMatrix and filters print data', async () => {
+    const tenDaysLater = new Date(Date.now() + 10 * 86_400_000);
+    vi.mocked(TaskRepository.findAllByUser).mockResolvedValue([
+      makeTask({ id: 'done-q1', isImportant: true, isUrgent: true, status: 'completed' }),
+      makeTask({ id: 'todo-q1', isImportant: true, isUrgent: true, status: 'todo' }),
+      makeTask({ id: 'far-q2', isImportant: true, isUrgent: false, status: 'todo', dueDate: tenDaysLater }),
+    ]);
+
+    const matrix = await TaskService.getEisenhowerMatrix('user-1');
+    expect(matrix.do.map((t) => t.id)).toEqual(['todo-q1', 'done-q1']);
+
+    const printPending = await TaskService.getPrintData('user-1', {
+      format: 'simple',
+      includeCompleted: false,
+    });
+    expect(printPending.totalTasks).toBe(2);
+
+    const stats = await TaskService.getEfficiencyStats('user-1');
+    expect(stats.urgentPendingCount).toBe(1); // far-q2 (>3 days) is not counted as urgent
+  });
 });

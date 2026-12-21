@@ -33,6 +33,12 @@ export class TaskService {
 
   static async getEisenhowerMatrix(userId: string): Promise<EisenhowerMatrix> {
     const allTasks = await TaskRepository.findAllByUser(userId);
+    // Keep pending tasks above completed tasks in each quadrant
+    const sortedTasks = [...allTasks].sort((a, b) => {
+      const aDone = a.status === 'completed' ? 1 : 0;
+      const bDone = b.status === 'completed' ? 1 : 0;
+      return aDone - bDone;
+    });
 
     const matrix: EisenhowerMatrix = {
       [EisenhowerCategory.DO]: [],
@@ -41,7 +47,7 @@ export class TaskService {
       [EisenhowerCategory.DELETE]: [],
     };
 
-    for (const task of allTasks) {
+    for (const task of sortedTasks) {
       if (task.isImportant && task.isUrgent) {
         matrix[EisenhowerCategory.DO].push(task);
       } else if (task.isImportant && !task.isUrgent) {
@@ -70,9 +76,10 @@ export class TaskService {
 
     const completionRate = totalTasks > 0 ? Math.round((completedCount / totalTasks) * 100) : 0;
 
-    // Consistent with findUrgent: pending tasks that are urgent or have a due date (including overdue)
+    // Consistent with findUrgent: pending tasks that are urgent or overdue/due within 3 days
+    const upcomingWindow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
     const urgentPendingCount = pendingTasks.filter(
-      (t) => t.isUrgent || t.dueDate !== null
+      (t) => t.isUrgent || (t.dueDate !== null && new Date(t.dueDate) <= upcomingWindow)
     ).length;
 
     const importantPendingCount = pendingTasks.filter((t) => t.isImportant).length;

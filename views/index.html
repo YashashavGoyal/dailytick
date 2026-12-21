@@ -393,6 +393,18 @@
           </div>
         </div>
 
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="taskActualTime">Actual Time Spent (Minutes)</label>
+            <input type="number" id="taskActualTime" placeholder="e.g. 30" min="1" />
+          </div>
+
+          <div class="form-group">
+            <label for="taskTags">Tags (comma-separated)</label>
+            <input type="text" id="taskTags" placeholder="e.g. work, deep-focus" />
+          </div>
+        </div>
+
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" onclick="closeModal('taskModal')">Cancel</button>
           <button type="submit" class="btn btn-primary" id="btnSaveTask">Save Task</button>

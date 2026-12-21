@@ -1,4 +1,4 @@
-import { eq, and, or, ne, isNotNull, asc, desc, ilike, SQL } from 'drizzle-orm';
+import { eq, and, or, ne, lte, asc, desc, ilike, SQL } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { tasks, type Task, type NewTask } from '../../db/schema.js';
 import type { TaskInput, TaskUpdateInput, TaskFilters } from '../types/index.js';
@@ -65,7 +65,8 @@ export class TaskRepository {
   }
 
   static async findUrgent(userId: string): Promise<Task[]> {
-    // Urgent tasks: pending tasks marked urgent OR with a due date assigned
+    // Urgent tasks: pending tasks marked urgent OR overdue/due within the next 3 days
+    const upcomingWindow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
     return await db
       .select()
       .from(tasks)
@@ -73,7 +74,7 @@ export class TaskRepository {
         and(
           eq(tasks.userId, userId),
           ne(tasks.status, 'completed'),
-          or(eq(tasks.isUrgent, true), isNotNull(tasks.dueDate))
+          or(eq(tasks.isUrgent, true), lte(tasks.dueDate, upcomingWindow))
         )
       )
       .orderBy(desc(tasks.isUrgent), asc(tasks.priority), asc(tasks.dueDate), desc(tasks.createdAt));

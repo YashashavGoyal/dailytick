@@ -177,8 +177,20 @@ async function fetchAndRender() {
     const resUrgent = await api('/tasks/urgent');
     const urgentTasks = resUrgent.data || [];
 
+    // 3. Keep "All Tasks" badge showing true total even when filters are active
+    const hasFilters =
+      state.statusFilter !== 'all' ||
+      Boolean(state.priorityFilter) ||
+      Boolean(state.searchQuery.trim());
+
+    let totalTasksCount = state.tasks.length;
+    if (hasFilters) {
+      const resStats = await api('/tasks/efficiency');
+      totalTasksCount = resStats.data?.totalTasks ?? state.tasks.length;
+    }
+
     // Update Header Counter Badges
-    document.getElementById('countAll').textContent = state.tasks.length;
+    document.getElementById('countAll').textContent = totalTasksCount;
     document.getElementById('countUrgent').textContent = urgentTasks.length;
 
     // Render based on current active tab
@@ -204,11 +216,30 @@ function renderAllTasksList(tasks) {
   if (!container) return;
 
   if (tasks.length === 0) {
+    const hasFilters =
+      state.statusFilter !== 'all' ||
+      Boolean(state.priorityFilter) ||
+      Boolean(state.searchQuery.trim());
+
+    if (hasFilters) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <i class="fa-solid fa-filter-circle-xmark empty-state-icon"></i>
+          <h4>No matching tasks</h4>
+          <p>No tasks match your current search or filter criteria.</p>
+          <button class="btn btn-secondary" onclick="clearTaskFilters()">
+            <i class="fa-solid fa-rotate-left"></i> Clear Filters
+          </button>
+        </div>
+      `;
+      return;
+    }
+
     container.innerHTML = `
       <div class="empty-state">
         <i class="fa-solid fa-list-check empty-state-icon"></i>
         <h4>No tasks found</h4>
-        <p>You have no pending tasks matching this filter criteria.</p>
+        <p>You have no tasks yet. Add your first task to get started.</p>
         <button class="btn btn-primary" onclick="openCreateTaskModal()">
           <i class="fa-solid fa-plus"></i> Create Your First Task
         </button>
@@ -218,6 +249,22 @@ function renderAllTasksList(tasks) {
   }
 
   container.innerHTML = tasks.map((task) => buildTaskItemHTML(task)).join('');
+}
+
+function clearTaskFilters() {
+  state.statusFilter = 'all';
+  state.priorityFilter = '';
+  state.searchQuery = '';
+
+  document.querySelectorAll('.filter-pill').forEach((p) => {
+    p.classList.toggle('active', p.getAttribute('data-status') === 'all');
+  });
+  const priorityEl = document.getElementById('priorityFilter');
+  if (priorityEl) priorityEl.value = '';
+  const searchEl = document.getElementById('taskSearchInput');
+  if (searchEl) searchEl.value = '';
+
+  fetchAndRender();
 }
 
 // Render "Urgent & Deadlines"
@@ -271,9 +318,14 @@ function renderMatrixBox(elementId, items = []) {
         </button>
         <span class="matrix-item-title">${escapeHTML(task.title)}</span>
       </div>
-      <button class="btn-task-action delete" onclick="deleteTask('${task.id}')" title="Delete">
-        <i class="fa-regular fa-trash-can"></i>
-      </button>
+      <div class="task-actions">
+        <button class="btn-task-action" onclick="openEditTaskModal('${task.id}')" title="Edit">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button class="btn-task-action delete" onclick="deleteTask('${task.id}')" title="Delete">
+          <i class="fa-regular fa-trash-can"></i>
+        </button>
+      </div>
     </div>
   `
     )
@@ -353,7 +405,11 @@ function buildTaskItemHTML(task) {
 
           ${dueDateStr ? `<span class="badge badge-due ${isOverdue ? 'overdue' : ''}"><i class="fa-regular fa-calendar"></i> ${dueDateStr}</span>` : ''}
 
-          ${task.estimatedTime ? `<span class="badge badge-priority"><i class="fa-regular fa-clock"></i> ${task.estimatedTime}m</span>` : ''}
+          ${task.estimatedTime ? `<span class="badge badge-priority"><i class="fa-regular fa-clock"></i> Est ${task.estimatedTime}m</span>` : ''}
+
+          ${task.actualTime ? `<span class="badge badge-priority"><i class="fa-solid fa-stopwatch"></i> ${task.actualTime}m</span>` : ''}
+
+          ${(task.tags || []).map((tag) => `<span class="badge badge-priority">#${escapeHTML(tag)}</span>`).join('')}
         </div>
       </div>
     </div>
@@ -440,6 +496,8 @@ function openCreateTaskModal(defaults = {}) {
   document.getElementById('taskPriority').value = '3';
   document.getElementById('taskDueDate').value = '';
   document.getElementById('taskEstTime').value = '';
+  document.getElementById('taskActualTime').value = '';
+  document.getElementById('taskTags').value = '';
 
   document.getElementById('taskIsImportant').checked = Boolean(defaults.isImportant);
   document.getElementById('taskIsUrgent').checked = Boolean(defaults.isUrgent);
@@ -468,6 +526,8 @@ async function openEditTaskModal(id) {
     }
 
     document.getElementById('taskEstTime').value = task.estimatedTime || '';
+    document.getElementById('taskActualTime').value = task.actualTime || '';
+    document.getElementById('taskTags').value = Array.isArray(task.tags) ? task.tags.join(', ') : '';
     document.getElementById('taskIsImportant').checked = Boolean(task.isImportant);
     document.getElementById('taskIsUrgent').checked = Boolean(task.isUrgent);
 
@@ -494,6 +554,14 @@ document.getElementById('taskForm')?.addEventListener('submit', async (e) => {
     estimatedTime: document.getElementById('taskEstTime').value
       ? Number(document.getElementById('taskEstTime').value)
       : null,
+    actualTime: document.getElementById('taskActualTime').value
+      ? Number(document.getElementById('taskActualTime').value)
+      : null,
+    tags: document
+      .getElementById('taskTags')
+      .value.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
   };
 
   const saveBtn = document.getElementById('btnSaveTask');
@@ -541,6 +609,17 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
       day: 'numeric',
     });
 
+    const renderPrintMatrixItems = (items = []) =>
+      items
+        .map((t) => {
+          const done = t.status === 'completed';
+          const box = done ? '✓' : '';
+          const title = done ? `<s>${escapeHTML(t.title)}</s>` : `<strong>${escapeHTML(t.title)}</strong>`;
+          const due = t.dueDate ? ` (${new Date(t.dueDate).toLocaleDateString()})` : '';
+          return `<li><span class="print-checkbox-box">${box}</span> ${title}${due}</li>`;
+        })
+        .join('') || '<li>None</li>';
+
     if (format === 'eisenhower') {
       const matrix = data.matrix || {};
       printArea.innerHTML = `
@@ -558,11 +637,7 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
               <span>DO FIRST (Urgent & Important)</span>
               <span>${matrix.do?.length || 0} tasks</span>
             </div>
-            <ul>
-              ${(matrix.do || [])
-                .map((t) => `<li><span class="print-checkbox-box"></span> <strong>${escapeHTML(t.title)}</strong> ${t.dueDate ? `(${new Date(t.dueDate).toLocaleDateString()})` : ''}</li>`)
-                .join('') || '<li>None</li>'}
-            </ul>
+            <ul>${renderPrintMatrixItems(matrix.do)}</ul>
           </div>
 
           <div class="print-quadrant">
@@ -570,11 +645,7 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
               <span>SCHEDULE (Important, Not Urgent)</span>
               <span>${matrix.decide?.length || 0} tasks</span>
             </div>
-            <ul>
-              ${(matrix.decide || [])
-                .map((t) => `<li><span class="print-checkbox-box"></span> <strong>${escapeHTML(t.title)}</strong></li>`)
-                .join('') || '<li>None</li>'}
-            </ul>
+            <ul>${renderPrintMatrixItems(matrix.decide)}</ul>
           </div>
 
           <div class="print-quadrant">
@@ -582,11 +653,7 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
               <span>DELEGATE (Urgent, Not Important)</span>
               <span>${matrix.delegate?.length || 0} tasks</span>
             </div>
-            <ul>
-              ${(matrix.delegate || [])
-                .map((t) => `<li><span class="print-checkbox-box"></span> <strong>${escapeHTML(t.title)}</strong></li>`)
-                .join('') || '<li>None</li>'}
-            </ul>
+            <ul>${renderPrintMatrixItems(matrix.delegate)}</ul>
           </div>
 
           <div class="print-quadrant">
@@ -594,11 +661,7 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
               <span>ELIMINATE (Neither Urgent nor Important)</span>
               <span>${matrix.delete?.length || 0} tasks</span>
             </div>
-            <ul>
-              ${(matrix.delete || [])
-                .map((t) => `<li><span class="print-checkbox-box"></span> <strong>${escapeHTML(t.title)}</strong></li>`)
-                .join('') || '<li>None</li>'}
-            </ul>
+            <ul>${renderPrintMatrixItems(matrix.delete)}</ul>
           </div>
         </div>
       `;
@@ -626,11 +689,13 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
           <tbody>
             ${tasks
               .map(
-                (t) => `
+                (t) => {
+                  const done = t.status === 'completed';
+                  return `
               <tr>
-                <td><span class="print-checkbox-box"></span></td>
+                <td><span class="print-checkbox-box">${done ? '✓' : ''}</span></td>
                 <td>
-                  <strong>${escapeHTML(t.title)}</strong>
+                  ${done ? `<s>${escapeHTML(t.title)}</s>` : `<strong>${escapeHTML(t.title)}</strong>`}
                   ${t.description ? `<br><small style="color: #666;">${escapeHTML(t.description)}</small>` : ''}
                 </td>
                 <td>
@@ -638,7 +703,8 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
                 </td>
                 <td>${t.dueDate ? new Date(t.dueDate).toLocaleDateString() : '—'}</td>
               </tr>
-            `
+            `;
+                }
               )
               .join('')}
           </tbody>
