@@ -40,6 +40,21 @@ function getTodayDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+function applyTheme(theme) {
+  const normalized = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', normalized);
+  localStorage.setItem('dailytick_theme', normalized);
+
+  const btn = document.getElementById('btnThemeToggle');
+  if (btn) {
+    btn.innerHTML =
+      normalized === 'light'
+        ? '<i class="fa-solid fa-moon"></i>'
+        : '<i class="fa-solid fa-circle-half-stroke"></i>';
+    btn.title = normalized === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme';
+  }
+}
+
 // ----------------------------------------------------
 // Toast Notifications
 // ----------------------------------------------------
@@ -547,7 +562,7 @@ function renderEfficiencyView(stats) {
 // Task Card HTML Builder
 function buildTaskItemHTML(task) {
   const isCompleted = task.status === 'completed';
-  const dueDateStr = task.dueDate ? formatDueDate(task.dueDate) : null;
+  const dueDateStr = task.dueDate ? formatDueDate(task.dueDate, isCompleted) : null;
   const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && !isCompleted;
   const quadrantClass =
     task.isImportant && task.isUrgent
@@ -622,9 +637,13 @@ function buildTaskItemHTML(task) {
   `;
 }
 
-function formatDueDate(isoStr) {
+function formatDueDate(isoStr, isCompleted = false) {
   const d = new Date(isoStr);
   const now = new Date();
+
+  if (isCompleted) {
+    return `Due ${d.toLocaleDateString()}`;
+  }
 
   if (d.getTime() < now.getTime()) {
     return `Overdue (${d.toLocaleDateString()})`;
@@ -1105,6 +1124,12 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
 // UI Events, Filters & Tabs Setup
 // ----------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
+  applyTheme(localStorage.getItem('dailytick_theme') || 'dark');
+  document.getElementById('btnThemeToggle')?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+
   checkAuth();
 
   // Navigation tab switching
@@ -1370,6 +1395,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'n' || e.key === 'N') {
       e.preventDefault();
       openCreateTaskModal();
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      const chTabBtn = document.querySelector('.tab-btn[data-tab="challenges"]');
+      chTabBtn?.click();
+      setTimeout(() => document.getElementById('challengeTitleInput')?.focus(), 60);
     } else if (e.key === '/') {
       e.preventDefault();
       if (state.currentTab === 'all') {

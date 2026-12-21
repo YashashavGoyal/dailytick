@@ -27,14 +27,19 @@
         </div>
       </div>
 
-      <!-- Guest Navigation -->
-      <div id="guestNav" class="guest-nav">
-        <button id="navLoginBtn" class="btn btn-secondary">Log In</button>
-        <button id="navRegisterBtn" class="btn btn-primary">Get Started</button>
-      </div>
+      <div class="header-right">
+        <button id="btnThemeToggle" class="btn btn-icon" title="Switch Light / Dark Theme" aria-label="Toggle Theme">
+          <i class="fa-solid fa-circle-half-stroke"></i>
+        </button>
 
-      <!-- Authenticated User Actions -->
-      <div id="authNav" class="auth-nav" style="display: none;">
+        <!-- Guest Navigation -->
+        <div id="guestNav" class="guest-nav">
+          <button id="navLoginBtn" class="btn btn-secondary">Log In</button>
+          <button id="navRegisterBtn" class="btn btn-primary">Get Started</button>
+        </div>
+
+        <!-- Authenticated User Actions -->
+        <div id="authNav" class="auth-nav" style="display: none;">
         <div class="streak-pill" id="headerStreakPill" title="Current Daily Streak">
           <i class="fa-solid fa-fire"></i>
           <span id="headerStreakCount">0d</span>
@@ -63,6 +68,7 @@
             <i class="fa-solid fa-arrow-right-from-bracket"></i>
           </button>
         </div>
+      </div>
       </div>
     </div>
   </header>
@@ -199,7 +205,8 @@
           <button type="button" class="hint-chip" onclick="insertQuickToken('#work')">#work</button>
         </div>
         <div class="kbd-hints">
-          <span><kbd>N</kbd> New</span>
+          <span><kbd>N</kbd> New Task</span>
+          <span><kbd>C</kbd> Challenge</span>
           <span><kbd>/</kbd> Search</span>
         </div>
       </div>
@@ -357,14 +364,19 @@
           required
           maxlength="255"
         />
-        <input
-          type="number"
-          id="challengeTargetInput"
-          min="1"
-          max="100"
-          value="1"
-          title="Target count (e.g. 1 for single check, 3 for 3 reps)"
-        />
+        <label for="challengeTargetInput" class="challenge-target-field has-tooltip">
+          <span>Goal Count <i class="fa-regular fa-circle-question"></i></span>
+          <input
+            type="number"
+            id="challengeTargetInput"
+            min="1"
+            max="100"
+            value="1"
+          />
+          <span class="custom-tooltip">
+            How many times to complete this challenge today. Set <strong>1</strong> for a simple check-off, or <strong>2+</strong> (e.g. 3 tasks, 8 glasses of water) for a progress bar with +1/-1 buttons.
+          </span>
+        </label>
         <button type="submit" class="btn btn-primary">
           <i class="fa-solid fa-plus"></i> Add Challenge
         </button>
