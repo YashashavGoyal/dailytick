@@ -38,7 +38,7 @@ export type TaskFilters = z.infer<typeof taskFilterSchema>;
 export enum EisenhowerCategory {
   DO = 'do', // Important & Urgent (Do First)
   DECIDE = 'decide', // Important & Not Urgent (Schedule)
-  DELEGATE = 'delegate', // Not Urgent & Important (Delegate)
+  DELEGATE = 'delegate', // Urgent & Not Important (Delegate)
   DELETE = 'delete', // Not Important & Not Urgent (Eliminate)
 }
 
@@ -54,7 +54,11 @@ export interface EfficiencyStats {
   totalTasks: number;
   completedTasks: number;
   pendingTasks: number;
+  inProgressTasks: number;
   completionRate: number;
+  efficiencyScore: number;
+  onTimeRate: number;
+  highImpactCompleted: number;
   averageCompletionTime: number; // in minutes
   urgentPendingCount: number;
   importantPendingCount: number;

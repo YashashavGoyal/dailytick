@@ -1,4 +1,4 @@
-import { eq, or } from 'drizzle-orm';
+import { eq, ilike, or } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { users, type User, type NewUser } from '../../db/schema.js';
 
@@ -9,7 +9,7 @@ export class UserRepository {
   }
 
   static async findByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    const [user] = await db.select().from(users).where(ilike(users.email, email)).limit(1);
     return user;
   }
 

@@ -1,4 +1,4 @@
-import { eq, and, or, isNotNull, desc, ilike, SQL } from 'drizzle-orm';
+import { eq, and, or, ne, lte, asc, desc, ilike, SQL } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { tasks, type Task, type NewTask } from '../../db/schema.js';
 import type { TaskInput, TaskUpdateInput, TaskFilters } from '../types/index.js';
@@ -65,17 +65,19 @@ export class TaskRepository {
   }
 
   static async findUrgent(userId: string): Promise<Task[]> {
-    // Urgent tasks: marked urgent OR has a due date assigned
+    // Urgent tasks: pending tasks marked urgent OR overdue/due within the next 3 days
+    const upcomingWindow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
     return await db
       .select()
       .from(tasks)
       .where(
         and(
           eq(tasks.userId, userId),
-          or(eq(tasks.isUrgent, true), isNotNull(tasks.dueDate))
+          ne(tasks.status, 'completed'),
+          or(eq(tasks.isUrgent, true), lte(tasks.dueDate, upcomingWindow))
         )
       )
-      .orderBy(desc(tasks.priority), desc(tasks.createdAt));
+      .orderBy(desc(tasks.isUrgent), asc(tasks.priority), asc(tasks.dueDate), desc(tasks.createdAt));
   }
 
   static async update(
@@ -83,14 +85,21 @@ export class TaskRepository {
     userId: string,
     data: TaskUpdateInput
   ): Promise<Task | undefined> {
+    const existing = await this.findById(id, userId);
+    if (!existing) {
+      return undefined;
+    }
+
     const updateData: Partial<NewTask> = {
       ...data,
       updatedAt: new Date(),
     };
 
-    // Automatically set or clear completedAt timestamp based on status transition
+    // Only set completedAt when transitioning into completed; clear when moving back to pending
     if (data.status === 'completed' && !data.completedAt) {
-      updateData.completedAt = new Date();
+      if (existing.status !== 'completed' || !existing.completedAt) {
+        updateData.completedAt = new Date();
+      }
     } else if (data.status && data.status !== 'completed') {
       updateData.completedAt = null;
     }
