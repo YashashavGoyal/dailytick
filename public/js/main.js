@@ -23,7 +23,22 @@ const state = {
   priorityFilter: '',
   searchQuery: '',
   tasks: [],
+  focus: {
+    taskId: null,
+    taskTitle: '',
+    baseActualTime: 0,
+    elapsedSeconds: 0,
+    paused: false,
+    intervalId: null,
+  },
 };
+
+function getTodayDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 // ----------------------------------------------------
 // Toast Notifications
@@ -173,35 +188,48 @@ async function fetchAndRender() {
     const resTasks = await api(`/tasks${queryString}`);
     state.tasks = resTasks.data || [];
 
-    // 2. Fetch urgent list for badge count & urgent view
-    const resUrgent = await api('/tasks/urgent');
+    const todayKey = getTodayDateKey();
+    const tzOffset = new Date().getTimezoneOffset();
+
+    // 2. Fetch today, urgent, challenges, and efficiency/streak summary in parallel
+    const [resToday, resUrgent, resChallenges, resStats] = await Promise.all([
+      api(`/tasks/today?date=${todayKey}&tzOffset=${tzOffset}`),
+      api('/tasks/urgent'),
+      api(`/challenges?date=${todayKey}`),
+      api(`/tasks/efficiency?tzOffset=${tzOffset}`),
+    ]);
+
+    const todayTasks = resToday.data || [];
     const urgentTasks = resUrgent.data || [];
+    const challengesData = resChallenges.data || { today: [], history: [] };
+    const statsData = resStats.data || null;
 
-    // 3. Keep "All Tasks" badge showing true total even when filters are active
-    const hasFilters =
-      state.statusFilter !== 'all' ||
-      Boolean(state.priorityFilter) ||
-      Boolean(state.searchQuery.trim());
+    const totalTasksCount = statsData?.totalTasks ?? state.tasks.length;
+    const pendingChallengesCount = (challengesData.today || []).filter((c) => !c.isCompleted).length;
 
-    let totalTasksCount = state.tasks.length;
-    if (hasFilters) {
-      const resStats = await api('/tasks/efficiency');
-      totalTasksCount = resStats.data?.totalTasks ?? state.tasks.length;
-    }
-
-    // Update Header Counter Badges
+    // Update Header Counter Badges & Streak Pill
     document.getElementById('countAll').textContent = totalTasksCount;
+    document.getElementById('countToday').textContent = todayTasks.length;
     document.getElementById('countUrgent').textContent = urgentTasks.length;
+    document.getElementById('countChallenges').textContent = pendingChallengesCount;
+
+    const streakCount = statsData?.streak?.currentStreak ?? 0;
+    const headerStreakEl = document.getElementById('headerStreakCount');
+    if (headerStreakEl) headerStreakEl.textContent = `${streakCount}d`;
 
     // Render based on current active tab
     if (state.currentTab === 'all') {
       renderAllTasksList(state.tasks);
+    } else if (state.currentTab === 'today') {
+      renderTodayTasksList(todayTasks);
     } else if (state.currentTab === 'urgent') {
       renderUrgentTasksList(urgentTasks);
     } else if (state.currentTab === 'matrix') {
       await renderMatrixView();
+    } else if (state.currentTab === 'challenges') {
+      renderChallengesView(challengesData);
     } else if (state.currentTab === 'efficiency') {
-      await renderEfficiencyView();
+      renderEfficiencyView(statsData);
     }
     return true;
   } catch (err) {
@@ -332,10 +360,99 @@ function renderMatrixBox(elementId, items = []) {
     .join('');
 }
 
+// Render "My Day / Today's Plan"
+function renderTodayTasksList(tasks) {
+  const container = document.getElementById('todayTasksList');
+  if (!container) return;
+
+  if (tasks.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <i class="fa-solid fa-sun empty-state-icon" style="color: var(--important-amber)"></i>
+        <h4>Your Today list is clear</h4>
+        <p>Pin tasks from All Tasks using the sun button, or plan a new task for today.</p>
+        <button class="btn btn-primary" onclick="openCreateTaskModal({ plannedToday: true })">
+          <i class="fa-solid fa-plus"></i> Plan Task for Today
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = tasks.map((task) => buildTaskItemHTML(task)).join('');
+}
+
+// Render "Daily Challenges"
+function renderChallengesView(data) {
+  const todayList = document.getElementById('todayChallengesList');
+  const historySection = document.getElementById('challengesHistorySection');
+  const historyList = document.getElementById('historyChallengesList');
+  if (!todayList) return;
+
+  const todayItems = data.today || [];
+  const historyItems = data.history || [];
+  const doneCount = todayItems.filter((c) => c.isCompleted).length;
+
+  document.getElementById('challengeDoneCount').textContent = doneCount;
+  document.getElementById('challengeTotalCount').textContent = todayItems.length;
+
+  if (todayItems.length === 0) {
+    todayList.innerHTML = `
+      <div class="empty-state">
+        <i class="fa-solid fa-trophy empty-state-icon" style="color: var(--important-amber)"></i>
+        <h4>No challenges set for today</h4>
+        <p>Add a 1-day challenge above to push your focus and build your daily streak!</p>
+      </div>
+    `;
+  } else {
+    todayList.innerHTML = todayItems.map((c) => buildChallengeItemHTML(c, true)).join('');
+  }
+
+  if (historySection && historyList) {
+    if (historyItems.length > 0) {
+      historySection.style.display = 'block';
+      historyList.innerHTML = historyItems.map((c) => buildChallengeItemHTML(c, false)).join('');
+    } else {
+      historySection.style.display = 'none';
+    }
+  }
+}
+
+function buildChallengeItemHTML(c, isToday) {
+  const pct = Math.min(100, Math.round((c.currentCount / Math.max(1, c.targetCount)) * 100));
+  return `
+    <div class="challenge-item ${c.isCompleted ? 'completed' : ''}">
+      <div class="challenge-main">
+        <div class="challenge-title-row">
+          ${isToday ? `
+            <button class="task-check-btn" onclick="toggleChallengeComplete('${c.id}', ${!c.isCompleted})" title="Toggle Complete">
+              <div class="checkbox-circle">
+                ${c.isCompleted ? '<i class="fa-solid fa-check" style="font-size: 11px;"></i>' : ''}
+              </div>
+            </button>
+          ` : `<span class="badge badge-priority">${escapeHTML(c.challengeDate)}</span>`}
+          <span class="challenge-title">${escapeHTML(c.title)}</span>
+        </div>
+        <div class="challenge-progress-track">
+          <div class="challenge-progress-fill" style="width: ${pct}%"></div>
+        </div>
+      </div>
+      <div class="challenge-actions">
+        <span class="challenge-count-badge">${c.currentCount}/${c.targetCount}</span>
+        ${isToday && c.targetCount > 1 ? `
+          <button class="btn btn-secondary btn-sm" onclick="incrementChallenge('${c.id}', -1)" title="Decrease">-1</button>
+          <button class="btn btn-primary btn-sm" onclick="incrementChallenge('${c.id}', 1)" title="Increase">+1</button>
+        ` : ''}
+        <button class="btn-task-action delete" onclick="deleteChallenge('${c.id}')" title="Delete Challenge">
+          <i class="fa-regular fa-trash-can"></i>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
 // Render "Efficiency Dashboard"
-async function renderEfficiencyView() {
-  const res = await api('/tasks/efficiency');
-  const stats = res.data;
+function renderEfficiencyView(stats) {
   if (!stats) return;
 
   // Circular gauge percentage (weighted Efficiency Score)
@@ -356,6 +473,57 @@ async function renderEfficiencyView() {
   document.getElementById('effImportantCount').textContent = stats.importantPendingCount;
   document.getElementById('effOverdueCount').textContent = stats.overdueTasksCount;
   document.getElementById('effAvgTime').textContent = `${stats.averageCompletionTime} m`;
+
+  const estAccEl = document.getElementById('effEstAccText');
+  if (estAccEl) {
+    estAccEl.textContent = stats.estimationAccuracy !== null && stats.estimationAccuracy !== undefined
+      ? `${stats.estimationAccuracy}%`
+      : '—';
+  }
+
+  // Streaks & 30-day heatmap
+  const streak = stats.streak;
+  if (streak) {
+    document.getElementById('streakCurrentText').textContent = streak.currentStreak;
+    document.getElementById('streakBestText').textContent = streak.bestStreak;
+    document.getElementById('streakActiveDaysText').textContent = streak.totalActiveDays;
+    document.getElementById('streakTodayText').textContent =
+      (streak.todayCompletedTasks || 0) + (streak.todayCompletedChallenges || 0);
+
+    const graceEl = document.getElementById('streakGraceLabel');
+    if (graceEl) {
+      graceEl.textContent = streak.graceDayUsed ? 'Rest day used in streak' : '1 rest day grace active';
+    }
+
+    const heatmapEl = document.getElementById('activityHeatmap');
+    if (heatmapEl && Array.isArray(streak.heatmap)) {
+      heatmapEl.innerHTML = streak.heatmap
+        .map(
+          (day) =>
+            `<div class="heatmap-cell level-${day.level}" title="${day.date}: ${day.count} completed"></div>`
+        )
+        .join('');
+    }
+  }
+
+  // 7-day trend bars
+  const trendEl = document.getElementById('dailyTrendChart');
+  if (trendEl && Array.isArray(stats.dailyTrend)) {
+    const maxCount = Math.max(1, ...stats.dailyTrend.map((d) => d.tasksCompleted));
+    trendEl.innerHTML = stats.dailyTrend
+      .map((d) => {
+        const heightPct = Math.max(6, Math.round((d.tasksCompleted / maxCount) * 80));
+        const label = new Date(`${d.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+        return `
+          <div class="trend-bar-col" title="${d.date}: ${d.tasksCompleted} completed, ${d.totalTimeSpent}m">
+            <span class="trend-bar-count">${d.tasksCompleted}</span>
+            <div class="trend-bar-fill" style="height: ${heightPct}px;"></div>
+            <span class="trend-bar-label">${label}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
 }
 
 // Task Card HTML Builder
@@ -376,6 +544,14 @@ function buildTaskItemHTML(task) {
         <div class="task-header-row">
           <h4 class="task-title">${escapeHTML(task.title)}</h4>
           <div class="task-actions">
+            ${!isCompleted ? `
+              <button class="btn-task-action" onclick="startFocusTimer('${task.id}', '${encodeURIComponent(task.title)}', ${task.actualTime || 0})" title="Start Focus Timer">
+                <i class="fa-solid fa-play"></i>
+              </button>
+            ` : ''}
+            <button class="btn-task-action ${task.plannedDate === getTodayDateKey() ? 'active-today' : ''}" onclick="togglePlanToday('${task.id}', '${task.plannedDate || ''}')" title="Toggle My Day">
+              <i class="fa-solid fa-sun"></i>
+            </button>
             <button class="btn-task-action" onclick="openEditTaskModal('${task.id}')" title="Edit Task">
               <i class="fa-solid fa-pen"></i>
             </button>
@@ -408,6 +584,8 @@ function buildTaskItemHTML(task) {
           ${task.estimatedTime ? `<span class="badge badge-priority"><i class="fa-regular fa-clock"></i> Est ${task.estimatedTime}m</span>` : ''}
 
           ${task.actualTime ? `<span class="badge badge-priority"><i class="fa-solid fa-stopwatch"></i> ${task.actualTime}m</span>` : ''}
+
+          ${task.recurrence && task.recurrence !== 'none' ? `<span class="badge badge-priority"><i class="fa-solid fa-repeat"></i> ${escapeHTML(task.recurrence)}</span>` : ''}
 
           ${(task.tags || []).map((tag) => `<span class="badge badge-priority">#${escapeHTML(tag)}</span>`).join('')}
         </div>
@@ -498,6 +676,8 @@ function openCreateTaskModal(defaults = {}) {
   document.getElementById('taskEstTime').value = '';
   document.getElementById('taskActualTime').value = '';
   document.getElementById('taskTags').value = '';
+  document.getElementById('taskRecurrence').value = 'none';
+  document.getElementById('taskPlanToday').checked = Boolean(defaults.plannedToday);
 
   document.getElementById('taskIsImportant').checked = Boolean(defaults.isImportant);
   document.getElementById('taskIsUrgent').checked = Boolean(defaults.isUrgent);
@@ -528,6 +708,8 @@ async function openEditTaskModal(id) {
     document.getElementById('taskEstTime').value = task.estimatedTime || '';
     document.getElementById('taskActualTime').value = task.actualTime || '';
     document.getElementById('taskTags').value = Array.isArray(task.tags) ? task.tags.join(', ') : '';
+    document.getElementById('taskRecurrence').value = task.recurrence || 'none';
+    document.getElementById('taskPlanToday').checked = task.plannedDate === getTodayDateKey();
     document.getElementById('taskIsImportant').checked = Boolean(task.isImportant);
     document.getElementById('taskIsUrgent').checked = Boolean(task.isUrgent);
 
@@ -562,6 +744,8 @@ document.getElementById('taskForm')?.addEventListener('submit', async (e) => {
       .value.split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    recurrence: document.getElementById('taskRecurrence').value || 'none',
+    plannedDate: document.getElementById('taskPlanToday').checked ? getTodayDateKey() : null,
   };
 
   const saveBtn = document.getElementById('btnSaveTask');
@@ -587,6 +771,148 @@ document.getElementById('taskForm')?.addEventListener('submit', async (e) => {
 });
 
 // ----------------------------------------------------
+// ----------------------------------------------------
+// My Day, Daily Challenges, Focus Timer & Quick Capture
+// ----------------------------------------------------
+async function togglePlanToday(id, currentPlannedDate) {
+  const todayKey = getTodayDateKey();
+  const nextDate = currentPlannedDate === todayKey ? null : todayKey;
+  try {
+    await api(`/tasks/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ plannedDate: nextDate }),
+    });
+    showToast(nextDate ? 'Added to My Day' : 'Removed from My Day');
+    await fetchAndRender();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function toggleChallengeComplete(id, isCompleted) {
+  try {
+    await api(`/challenges/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ isCompleted }),
+    });
+    showToast(isCompleted ? 'Challenge completed!' : 'Challenge reopened');
+    await fetchAndRender();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function incrementChallenge(id, delta) {
+  try {
+    await api(`/challenges/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ increment: delta }),
+    });
+    await fetchAndRender();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function deleteChallenge(id) {
+  if (!confirm('Delete this challenge?')) return;
+  try {
+    await api(`/challenges/${id}`, { method: 'DELETE' });
+    showToast('Challenge deleted');
+    await fetchAndRender();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function updateFocusClockUI() {
+  const display = document.getElementById('focusTimerDisplay');
+  if (!display) return;
+  const mins = String(Math.floor(state.focus.elapsedSeconds / 60)).padStart(2, '0');
+  const secs = String(state.focus.elapsedSeconds % 60).padStart(2, '0');
+  display.textContent = `${mins}:${secs}`;
+}
+
+function stopFocusInterval() {
+  if (state.focus.intervalId) {
+    clearInterval(state.focus.intervalId);
+    state.focus.intervalId = null;
+  }
+}
+
+function startFocusTimer(taskId, encodedTaskTitle, baseActualTime = 0) {
+  stopFocusInterval();
+  const taskTitle = decodeURIComponent(encodedTaskTitle || '');
+  state.focus = {
+    taskId,
+    taskTitle,
+    baseActualTime: Number(baseActualTime) || 0,
+    elapsedSeconds: 0,
+    paused: false,
+    intervalId: null,
+  };
+
+  const bar = document.getElementById('focusTimerBar');
+  const titleEl = document.getElementById('focusTaskTitle');
+  const pauseBtn = document.getElementById('btnFocusPause');
+  if (bar) bar.style.display = 'flex';
+  if (titleEl) titleEl.textContent = taskTitle;
+  if (pauseBtn) pauseBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+
+  updateFocusClockUI();
+  state.focus.intervalId = setInterval(() => {
+    if (!state.focus.paused) {
+      state.focus.elapsedSeconds++;
+      updateFocusClockUI();
+    }
+  }, 1000);
+}
+
+function openGlobalSearchModal() {
+  const input = document.getElementById('globalSearchInput');
+  const resultsEl = document.getElementById('globalSearchResults');
+  if (!input || !resultsEl) return;
+
+  input.value = '';
+  resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--text-muted); padding: 8px 0;">Type to search across all your tasks...</p>`;
+  openModal('searchModal');
+  setTimeout(() => input.focus(), 50);
+}
+
+async function runGlobalSearch(query) {
+  const resultsEl = document.getElementById('globalSearchResults');
+  if (!resultsEl) return;
+
+  const trimmed = query.trim();
+  if (!trimmed) {
+    resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--text-muted); padding: 8px 0;">Type to search across all your tasks...</p>`;
+    return;
+  }
+
+  try {
+    const res = await api(`/tasks?search=${encodeURIComponent(trimmed)}`);
+    const items = res.data || [];
+    if (items.length === 0) {
+      resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--text-muted); padding: 8px 0;">No matching tasks found.</p>`;
+      return;
+    }
+
+    resultsEl.innerHTML = items
+      .slice(0, 12)
+      .map(
+        (t) => `
+        <div class="search-result-item ${t.status === 'completed' ? 'completed' : ''}" onclick="closeModal('searchModal'); openEditTaskModal('${t.id}')">
+          <span class="search-result-title">${escapeHTML(t.title)}</span>
+          <span class="badge badge-priority">${t.status === 'completed' ? 'Done' : `P${t.priority}`}</span>
+        </div>
+      `
+      )
+      .join('');
+  } catch (err) {
+    resultsEl.innerHTML = `<p style="font-size: 0.82rem; color: var(--urgent-red); padding: 8px 0;">${escapeHTML(err.message)}</p>`;
+  }
+}
+
 // Print Options & Formats
 // ----------------------------------------------------
 document.getElementById('btnPrint')?.addEventListener('click', () => {
@@ -848,6 +1174,156 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast(`Welcome to DailyTick, ${res.data.user.username}!`);
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  });
+
+  // Daily Challenge Form
+  document.getElementById('challengeForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const titleEl = document.getElementById('challengeTitleInput');
+    const targetEl = document.getElementById('challengeTargetInput');
+    const title = titleEl.value.trim();
+    if (!title) return;
+
+    try {
+      await api('/challenges', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          challengeDate: getTodayDateKey(),
+          targetCount: Number(targetEl.value) || 1,
+        }),
+      });
+      titleEl.value = '';
+      targetEl.value = '1';
+      showToast('Daily challenge added!');
+      await fetchAndRender();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // Quick Capture Bar (!urgent *important #tag ~15m @today)
+  document.getElementById('quickAddForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('quickAddInput');
+    const raw = input.value.trim();
+    if (!raw) return;
+
+    const isUrgent = /(^|\s)!urgent(\s|$)/i.test(raw);
+    const isImportant = /(^|\s)\*important(\s|$)/i.test(raw);
+    const planToday = /(^|\s)@today(\s|$)/i.test(raw);
+    const timeMatch = raw.match(/(?:^|\s)~(\d+)m(?:\s|$)/i);
+    const estimatedTime = timeMatch ? Number(timeMatch[1]) : null;
+    const tags = Array.from(raw.matchAll(/(?:^|\s)#([a-zA-Z0-9_-]+)/g)).map((m) => m[1]);
+
+    const cleanTitle = raw
+      .replace(/(^|\s)!urgent(?=\s|$)/gi, ' ')
+      .replace(/(^|\s)\*important(?=\s|$)/gi, ' ')
+      .replace(/(^|\s)@today(?=\s|$)/gi, ' ')
+      .replace(/(^|\s)~\d+m(?=\s|$)/gi, ' ')
+      .replace(/(^|\s)#[a-zA-Z0-9_-]+(?=\s|$)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!cleanTitle) {
+      showToast('Please enter a task title', 'error');
+      return;
+    }
+
+    try {
+      await api('/tasks', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: cleanTitle,
+          isUrgent,
+          isImportant,
+          estimatedTime,
+          tags,
+          plannedDate: planToday ? getTodayDateKey() : null,
+        }),
+      });
+      input.value = '';
+      showToast('Task added via Quick Capture');
+      await fetchAndRender();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // Focus Timer Controls
+  document.getElementById('btnFocusPause')?.addEventListener('click', () => {
+    state.focus.paused = !state.focus.paused;
+    const btn = document.getElementById('btnFocusPause');
+    if (btn) {
+      btn.innerHTML = state.focus.paused
+        ? '<i class="fa-solid fa-play"></i> Resume'
+        : '<i class="fa-solid fa-pause"></i> Pause';
+    }
+  });
+
+  document.getElementById('btnFocusFinish')?.addEventListener('click', async () => {
+    if (!state.focus.taskId) return;
+    stopFocusInterval();
+    const addedMinutes = Math.max(1, Math.round(state.focus.elapsedSeconds / 60));
+    const newActualTime = state.focus.baseActualTime + addedMinutes;
+    const taskId = state.focus.taskId;
+
+    state.focus.taskId = null;
+    document.getElementById('focusTimerBar').style.display = 'none';
+
+    try {
+      await api(`/tasks/${taskId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ actualTime: newActualTime }),
+      });
+      showToast(`Logged ${addedMinutes}m of focus time!`);
+      await fetchAndRender();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('btnFocusCancel')?.addEventListener('click', () => {
+    stopFocusInterval();
+    state.focus.taskId = null;
+    document.getElementById('focusTimerBar').style.display = 'none';
+  });
+
+  // Global Search Modal Input
+  let globalSearchTimeout = null;
+  document.getElementById('globalSearchInput')?.addEventListener('input', (e) => {
+    clearTimeout(globalSearchTimeout);
+    globalSearchTimeout = setTimeout(() => {
+      runGlobalSearch(e.target.value);
+    }, 200);
+  });
+
+  // Keyboard Shortcuts (N = New Task, / = Search or Quick Search Modal, Esc = Close Modals)
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.show').forEach((m) => {
+        m.classList.remove('show');
+      });
+      document.body.style.overflow = 'auto';
+      return;
+    }
+
+    if (isTyping || !state.token || document.querySelector('.modal-overlay.show')) return;
+
+    if (e.key === 'n' || e.key === 'N') {
+      e.preventDefault();
+      openCreateTaskModal();
+    } else if (e.key === '/') {
+      e.preventDefault();
+      if (state.currentTab === 'all') {
+        document.getElementById('taskSearchInput')?.focus();
+      } else {
+        openGlobalSearchModal();
+      }
     }
   });
 });

@@ -9,6 +9,7 @@ export async function taskRoutes(fastify: FastifyInstance) {
   // Task CRUD routes
   fastify.post('/', TaskController.createTask);
   fastify.get('/', TaskController.getTasks);
+  fastify.get('/today', TaskController.getTodayTasks);
   fastify.get('/urgent', TaskController.getUrgentTasks);
   fastify.get('/matrix', TaskController.getEisenhowerMatrix);
   fastify.get('/efficiency', TaskController.getEfficiencyStats);

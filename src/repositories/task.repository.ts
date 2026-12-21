@@ -14,6 +14,8 @@ export class TaskRepository {
       status: data.status ?? 'todo',
       priority: data.priority ?? 3,
       dueDate: data.dueDate ?? null,
+      plannedDate: data.plannedDate ?? null,
+      recurrence: data.recurrence ?? 'none',
       tags: data.tags ?? [],
       estimatedTime: data.estimatedTime ?? null,
       actualTime: data.actualTime ?? null,
@@ -51,6 +53,10 @@ export class TaskRepository {
 
     if (filters?.priority !== undefined) {
       conditions.push(eq(tasks.priority, filters.priority));
+    }
+
+    if (filters?.plannedDate) {
+      conditions.push(eq(tasks.plannedDate, filters.plannedDate));
     }
 
     if (filters?.search) {
