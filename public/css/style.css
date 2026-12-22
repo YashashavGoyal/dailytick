@@ -2839,3 +2839,130 @@ body {
     display: none !important;
   }
 }
+
+/* ====================================================
+   Mobile Search Bar & Todo Card Polish (<= 640px)
+   ==================================================== */
+@media (max-width: 640px) {
+  /* Clean, borderless Search & Filter Toolbar (no box-in-a-box) */
+  .toolbar-card {
+    background: transparent;
+    border: none;
+    padding: 0;
+    gap: 8px;
+    border-radius: 0;
+    box-shadow: none;
+    margin-bottom: 14px;
+  }
+
+  .search-box {
+    border-radius: var(--radius-full);
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 0 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .filter-group {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px;
+  }
+
+  .filter-pill-wrapper {
+    flex: 1 1 auto;
+    border-radius: var(--radius-full);
+    padding: 3px;
+    background: var(--bg-surface);
+  }
+
+  .filter-pill {
+    border-radius: var(--radius-full);
+    font-size: 0.74rem;
+    padding: 5px 8px;
+    min-height: 32px;
+  }
+
+  .select-filter {
+    width: auto !important;
+    flex: 0 0 auto;
+    max-width: 118px;
+    border-radius: var(--radius-full);
+    height: 38px;
+    padding: 0 10px;
+    font-size: 0.76rem !important;
+    background: var(--bg-surface);
+  }
+
+  /* Modern Mobile Todo Card: Title -> Description -> Badges -> Bottom Action Bar */
+  .task-item {
+    border-radius: var(--radius-lg);
+    padding: 14px 14px 12px;
+    gap: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .task-details {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-header-row {
+    display: contents;
+  }
+
+  .task-title {
+    order: 1;
+    font-size: 0.98rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .task-description {
+    order: 2;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+
+  .task-meta-row {
+    order: 3;
+    gap: 6px;
+  }
+
+  .checkbox-circle {
+    width: 22px;
+    height: 22px;
+  }
+
+  .task-meta-row .badge {
+    font-size: 0.68rem;
+    padding: 3px 8px;
+    border-radius: var(--radius-full);
+    text-transform: none;
+    letter-spacing: 0.01em;
+  }
+
+  .task-actions {
+    order: 4;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 10px;
+    margin-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .btn-task-action {
+    flex: 1;
+    max-width: 52px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+}
