@@ -53,6 +53,12 @@ function applyTheme(theme) {
         : '<i class="fa-solid fa-circle-half-stroke"></i>';
     btn.title = normalized === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme';
   }
+
+  const drawerThemeLabel = document.getElementById('drawerThemeLabel');
+  if (drawerThemeLabel) {
+    drawerThemeLabel.textContent =
+      normalized === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme';
+  }
 }
 
 // ----------------------------------------------------
@@ -158,6 +164,13 @@ function checkAuth() {
     userNameDisplay.textContent = displayName;
     userAvatar.textContent = displayName.charAt(0).toUpperCase();
 
+    const drawerName = document.getElementById('drawerUserName');
+    const drawerAvatar = document.getElementById('drawerUserAvatar');
+    const mobileMenuBtn = document.getElementById('btnMobileMenu');
+    if (drawerName) drawerName.textContent = displayName;
+    if (drawerAvatar) drawerAvatar.textContent = displayName.charAt(0).toUpperCase();
+    if (mobileMenuBtn) mobileMenuBtn.classList.add('is-auth');
+
     // Fetch and render initial task data
     fetchAndRender();
   } else {
@@ -165,6 +178,10 @@ function checkAuth() {
     guestView.style.display = 'block';
     authNav.style.display = 'none';
     appView.style.display = 'none';
+
+    const mobileMenuBtn = document.getElementById('btnMobileMenu');
+    if (mobileMenuBtn) mobileMenuBtn.classList.remove('is-auth');
+    closeMobileDrawer();
   }
 }
 
@@ -843,6 +860,26 @@ async function applyChallengePreset(title, targetCount = 1) {
   }
 }
 
+function openMobileDrawer() {
+  document.getElementById('mobileDrawer')?.classList.add('show');
+  document.getElementById('mobileDrawerBackdrop')?.classList.add('show');
+  document.getElementById('mobileDrawer')?.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeMobileDrawer() {
+  document.getElementById('mobileDrawer')?.classList.remove('show');
+  document.getElementById('mobileDrawerBackdrop')?.classList.remove('show');
+  document.getElementById('mobileDrawer')?.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = 'auto';
+}
+
+function navigateTabFromDrawer(tabId) {
+  closeMobileDrawer();
+  const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+  btn?.click();
+}
+
 // ----------------------------------------------------
 // My Day, Daily Challenges, Focus Timer & Quick Capture
 // ----------------------------------------------------
@@ -1377,12 +1414,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 200);
   });
 
+  // Mobile Drawer Controls
+  document.getElementById('btnMobileMenu')?.addEventListener('click', openMobileDrawer);
+  document.getElementById('btnCloseMobileDrawer')?.addEventListener('click', closeMobileDrawer);
+  document.getElementById('mobileDrawerBackdrop')?.addEventListener('click', closeMobileDrawer);
+
+  document.getElementById('drawerThemeBtn')?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+  document.getElementById('drawerSyncBtn')?.addEventListener('click', async () => {
+    closeMobileDrawer();
+    const ok = await fetchAndRender();
+    if (ok) showToast('Synchronized with DailyTick');
+  });
+  document.getElementById('drawerPrintBtn')?.addEventListener('click', () => {
+    closeMobileDrawer();
+    openModal('printModal');
+  });
+  document.getElementById('drawerLogoutBtn')?.addEventListener('click', () => {
+    closeMobileDrawer();
+    logout();
+  });
+
   // Keyboard Shortcuts (N = New Task, / = Search or Quick Search Modal, Esc = Close Modals)
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
     if (e.key === 'Escape') {
+      closeMobileDrawer();
       document.querySelectorAll('.modal-overlay.show').forEach((m) => {
         m.classList.remove('show');
       });

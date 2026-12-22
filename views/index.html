@@ -64,14 +64,71 @@
           <div class="user-meta">
             <span id="userNameDisplay" class="user-name">User</span>
           </div>
-          <button id="btnLogout" class="btn-logout" title="Log Out">
-            <i class="fa-solid fa-arrow-right-from-bracket"></i>
-          </button>
+            <button id="btnLogout" class="btn-logout" title="Log Out">
+              <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </button>
+          </div>
         </div>
-      </div>
+
+        <button id="btnMobileMenu" class="btn btn-icon mobile-menu-btn" aria-label="Open Menu" title="Menu" style="display: none;">
+          <i class="fa-solid fa-bars"></i>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- Mobile Slide-Out Menu Drawer -->
+  <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop"></div>
+  <aside id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+    <div class="mobile-drawer-head">
+      <div class="mobile-drawer-user">
+        <div class="user-avatar" id="drawerUserAvatar">U</div>
+        <div>
+          <strong id="drawerUserName">User</strong>
+          <span class="drawer-sub">Quick Access</span>
+        </div>
+      </div>
+      <button id="btnCloseMobileDrawer" class="modal-close-btn" aria-label="Close Menu">&times;</button>
+    </div>
+
+    <div class="mobile-drawer-section">
+      <span class="drawer-section-label">Views</span>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('all')">
+        <i class="fa-solid fa-list-check"></i> All Tasks
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('today')">
+        <i class="fa-solid fa-sun"></i> My Day
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('urgent')">
+        <i class="fa-solid fa-fire-flame-curved"></i> Urgent &amp; Deadlines
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('matrix')">
+        <i class="fa-solid fa-table-cells-large"></i> Eisenhower Matrix
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('challenges')">
+        <i class="fa-solid fa-trophy"></i> Daily Challenges
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('efficiency')">
+        <i class="fa-solid fa-chart-line"></i> Efficiency &amp; Streaks
+      </button>
+    </div>
+
+    <div class="mobile-drawer-section">
+      <span class="drawer-section-label">Tools &amp; Account</span>
+      <button type="button" class="drawer-item" id="drawerThemeBtn">
+        <i class="fa-solid fa-circle-half-stroke"></i> <span id="drawerThemeLabel">Switch to Light Theme</span>
+      </button>
+      <button type="button" class="drawer-item" id="drawerSyncBtn">
+        <i class="fa-solid fa-arrows-rotate"></i> Sync Tasks
+      </button>
+      <button type="button" class="drawer-item" id="drawerPrintBtn">
+        <i class="fa-solid fa-print"></i> Print Agenda
+      </button>
+      <button type="button" class="drawer-item danger" id="drawerLogoutBtn">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Log Out
+      </button>
+    </div>
+  </aside>
 
   <!-- ================= GUEST LANDING VIEW ================= -->
   <section id="guestView" class="guest-view container">
