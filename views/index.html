@@ -27,14 +27,19 @@
         </div>
       </div>
 
-      <!-- Guest Navigation -->
-      <div id="guestNav" class="guest-nav">
-        <button id="navLoginBtn" class="btn btn-secondary">Log In</button>
-        <button id="navRegisterBtn" class="btn btn-primary">Get Started</button>
-      </div>
+      <div class="header-right">
+        <button id="btnThemeToggle" class="btn btn-icon" title="Switch Light / Dark Theme" aria-label="Toggle Theme">
+          <i class="fa-solid fa-circle-half-stroke"></i>
+        </button>
 
-      <!-- Authenticated User Actions -->
-      <div id="authNav" class="auth-nav" style="display: none;">
+        <!-- Guest Navigation -->
+        <div id="guestNav" class="guest-nav">
+          <button id="navLoginBtn" class="btn btn-secondary">Log In</button>
+          <button id="navRegisterBtn" class="btn btn-primary">Get Started</button>
+        </div>
+
+        <!-- Authenticated User Actions -->
+        <div id="authNav" class="auth-nav" style="display: none;">
         <div class="streak-pill" id="headerStreakPill" title="Current Daily Streak">
           <i class="fa-solid fa-fire"></i>
           <span id="headerStreakCount">0d</span>
@@ -59,13 +64,71 @@
           <div class="user-meta">
             <span id="userNameDisplay" class="user-name">User</span>
           </div>
-          <button id="btnLogout" class="btn-logout" title="Log Out">
-            <i class="fa-solid fa-arrow-right-from-bracket"></i>
-          </button>
+            <button id="btnLogout" class="btn-logout" title="Log Out">
+              <i class="fa-solid fa-arrow-right-from-bracket"></i>
+            </button>
+          </div>
         </div>
+
+        <button id="btnMobileMenu" class="btn btn-icon mobile-menu-btn" aria-label="Open Menu" title="Menu" style="display: none;">
+          <i class="fa-solid fa-bars"></i>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- Mobile Slide-Out Menu Drawer -->
+  <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop"></div>
+  <aside id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+    <div class="mobile-drawer-head">
+      <div class="mobile-drawer-user">
+        <div class="user-avatar" id="drawerUserAvatar">U</div>
+        <div>
+          <strong id="drawerUserName">User</strong>
+          <span class="drawer-sub">Quick Access</span>
+        </div>
+      </div>
+      <button id="btnCloseMobileDrawer" class="modal-close-btn" aria-label="Close Menu">&times;</button>
+    </div>
+
+    <div class="mobile-drawer-section">
+      <span class="drawer-section-label">Views</span>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('all')">
+        <i class="fa-solid fa-list-check"></i> All Tasks
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('today')">
+        <i class="fa-solid fa-sun"></i> My Day
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('urgent')">
+        <i class="fa-solid fa-fire-flame-curved"></i> Urgent &amp; Deadlines
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('matrix')">
+        <i class="fa-solid fa-table-cells-large"></i> Eisenhower Matrix
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('challenges')">
+        <i class="fa-solid fa-trophy"></i> Daily Challenges
+      </button>
+      <button type="button" class="drawer-item" onclick="navigateTabFromDrawer('efficiency')">
+        <i class="fa-solid fa-chart-line"></i> Efficiency &amp; Streaks
+      </button>
+    </div>
+
+    <div class="mobile-drawer-section">
+      <span class="drawer-section-label">Tools &amp; Account</span>
+      <button type="button" class="drawer-item" id="drawerThemeBtn">
+        <i class="fa-solid fa-circle-half-stroke"></i> <span id="drawerThemeLabel">Switch to Light Theme</span>
+      </button>
+      <button type="button" class="drawer-item" id="drawerSyncBtn">
+        <i class="fa-solid fa-arrows-rotate"></i> Sync Tasks
+      </button>
+      <button type="button" class="drawer-item" id="drawerPrintBtn">
+        <i class="fa-solid fa-print"></i> Print Agenda
+      </button>
+      <button type="button" class="drawer-item danger" id="drawerLogoutBtn">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Log Out
+      </button>
+    </div>
+  </aside>
 
   <!-- ================= GUEST LANDING VIEW ================= -->
   <section id="guestView" class="guest-view container">
@@ -189,6 +252,21 @@
         />
         <button type="submit" class="btn btn-primary btn-sm">Add</button>
       </form>
+      <div class="quick-hints-row">
+        <div class="quick-hints-chips">
+          <span class="hint-label">Tokens:</span>
+          <button type="button" class="hint-chip" onclick="insertQuickToken('!urgent')">!urgent</button>
+          <button type="button" class="hint-chip" onclick="insertQuickToken('*important')">*important</button>
+          <button type="button" class="hint-chip" onclick="insertQuickToken('@today')">@today</button>
+          <button type="button" class="hint-chip" onclick="insertQuickToken('~25m')">~25m</button>
+          <button type="button" class="hint-chip" onclick="insertQuickToken('#work')">#work</button>
+        </div>
+        <div class="kbd-hints">
+          <span><kbd>N</kbd> New Task</span>
+          <span><kbd>C</kbd> Challenge</span>
+          <span><kbd>/</kbd> Search</span>
+        </div>
+      </div>
       <!-- Search & Filters Toolbar -->
       <div class="toolbar-card">
         <div class="search-box">
@@ -224,9 +302,15 @@
     <!-- TAB 1B: MY DAY / TODAY'S PLAN VIEW -->
     <section id="tabToday" class="tab-content">
       <div class="today-banner">
-        <div>
-          <h3><i class="fa-solid fa-sun"></i> Today's Plan</h3>
+        <div style="flex: 1; min-width: 220px;">
+          <h3><i class="fa-solid fa-sun" style="color: var(--important-amber);"></i> <span id="todayDateTitle">Today's Plan</span></h3>
           <p id="todayDateSubtitle">Focus on what matters today. Pin tasks with the sun icon or set a due date for today.</p>
+          <div class="today-progress-wrap">
+            <div class="today-progress-track">
+              <div id="todayProgressBar" class="today-progress-fill" style="width: 0%;"></div>
+            </div>
+            <span id="todayProgressText" class="today-progress-text">0 of 0 completed</span>
+          </div>
         </div>
         <button class="btn btn-primary btn-sm" onclick="openCreateTaskModal({ plannedToday: true })">
           <i class="fa-solid fa-plus"></i> Plan Task for Today
@@ -337,18 +421,30 @@
           required
           maxlength="255"
         />
-        <input
-          type="number"
-          id="challengeTargetInput"
-          min="1"
-          max="100"
-          value="1"
-          title="Target count (e.g. 1 for single check, 3 for 3 reps)"
-        />
+        <label for="challengeTargetInput" class="challenge-target-field has-tooltip">
+          <span>Goal Count <i class="fa-regular fa-circle-question"></i></span>
+          <input
+            type="number"
+            id="challengeTargetInput"
+            min="1"
+            max="100"
+            value="1"
+          />
+          <span class="custom-tooltip">
+            How many times to complete this challenge today. Set <strong>1</strong> for a simple check-off, or <strong>2+</strong> (e.g. 3 tasks, 8 glasses of water) for a progress bar with +1/-1 buttons.
+          </span>
+        </label>
         <button type="submit" class="btn btn-primary">
           <i class="fa-solid fa-plus"></i> Add Challenge
         </button>
       </form>
+
+      <div class="challenge-presets-row">
+        <span class="hint-label">Quick Presets:</span>
+        <button type="button" class="preset-chip" onclick="applyChallengePreset('Finish 3 Q1 tasks', 3)">+ Finish 3 Q1 tasks</button>
+        <button type="button" class="preset-chip" onclick="applyChallengePreset('Complete 2 deep focus sessions', 2)">+ 2 Focus Sessions</button>
+        <button type="button" class="preset-chip" onclick="applyChallengePreset('Clear all overdue tasks', 1)">+ Zero Overdue</button>
+      </div>
 
       <div class="challenges-list" id="todayChallengesList"></div>
 

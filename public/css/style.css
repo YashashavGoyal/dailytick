@@ -2065,3 +2065,904 @@ body {
   text-decoration: line-through;
   color: var(--text-muted);
 }
+
+/* ====================================================
+   UI/UX Polish: Visual Hierarchy, Presets, Progress & Accessibility
+   ==================================================== */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.modal-card {
+  transform: translateY(8px) scale(0.985);
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.modal-overlay.show .modal-card {
+  transform: translateY(0) scale(1);
+}
+
+/* Eisenhower left-border color coding on task cards */
+.task-item {
+  border-left: 3px solid var(--border-subtle);
+}
+.task-item.q-do { border-left-color: var(--urgent-red); }
+.task-item.q-decide { border-left-color: var(--decide-blue); }
+.task-item.q-delegate { border-left-color: var(--important-amber); }
+.task-item.q-delete { border-left-color: var(--text-muted); }
+
+.badge-in-progress {
+  background: var(--decide-blue-bg);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+}
+
+/* Quick-capture syntax hints & kbd shortcuts */
+.quick-hints-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: -4px 0 14px;
+  padding: 0 4px;
+}
+
+.quick-hints-chips,
+.challenge-presets-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.challenge-presets-row {
+  margin: -8px 0 16px;
+}
+
+.hint-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.hint-chip,
+.preset-chip {
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  padding: 3px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.preset-chip {
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.hint-chip:hover,
+.preset-chip:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.kbd-hints {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.kbd-hints kbd {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+/* My Day Progress Bar */
+.today-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.today-progress-track {
+  flex: 1;
+  max-width: 260px;
+  height: 7px;
+  background: var(--bg-surface-elevated);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.today-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--important-amber), var(--accent-primary));
+  transition: width 0.3s ease;
+}
+
+.today-progress-text {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.matrix-item-title.clickable {
+  cursor: pointer;
+}
+
+.matrix-item-title.clickable:hover {
+  color: var(--accent-primary);
+}
+
+/* Custom subtle scrollbars */
+.search-results-list::-webkit-scrollbar,
+.matrix-task-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.search-results-list::-webkit-scrollbar-thumb,
+.matrix-task-list::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: var(--radius-full);
+}
+
+@media (max-width: 640px) {
+  .kbd-hints {
+    display: none;
+  }
+  .task-item {
+    padding: 12px;
+  }
+}
+
+/* ====================================================
+   Theme Upgrade: Ambient Dark & Crisp Light Mode
+   ==================================================== */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 15% -10%, rgba(16, 185, 129, 0.08), transparent 42%),
+    radial-gradient(circle at 85% -5%, rgba(56, 189, 248, 0.07), transparent 38%);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+[data-theme="light"] {
+  --bg-primary: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f8fafc;
+  --bg-surface-subtle: #f1f5f9;
+  --border-subtle: #cbd5e1;
+  --border-focus: #0ea5e9;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  --accent-primary: #059669;
+  --accent-primary-hover: #047857;
+  --accent-primary-glow: rgba(5, 150, 105, 0.18);
+
+  --urgent-red: #dc2626;
+  --urgent-red-bg: rgba(220, 38, 38, 0.09);
+  --important-amber: #d97706;
+  --important-amber-bg: rgba(217, 119, 6, 0.1);
+  --decide-blue: #2563eb;
+  --decide-blue-bg: rgba(37, 99, 235, 0.09);
+  --delegate-purple: #9333ea;
+  --delegate-purple-bg: rgba(147, 51, 234, 0.09);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 4px 12px -1px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 10px 25px -3px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme="light"] .app-header {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="light"] .brand-name {
+  color: #0f172a;
+}
+
+[data-theme="light"] .btn-primary,
+[data-theme="light"] .filter-pill.active,
+[data-theme="light"] .btn-quick-add:hover {
+  color: #ffffff;
+}
+
+[data-theme="light"] .btn-secondary:hover {
+  background: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+[data-theme="light"] .urgent-banner-text h3 {
+  color: #b91c1c;
+}
+
+[data-theme="light"] .urgent-banner-text p {
+  color: #334155;
+}
+
+[data-theme="light"] .badge-due:not(.overdue) {
+  color: #0284c7;
+}
+
+[data-theme="light"] .badge-due.overdue {
+  color: var(--urgent-red);
+}
+
+[data-theme="light"] .badge-in-progress {
+  color: #2563eb;
+}
+
+.challenge-target-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0 10px 0 12px;
+}
+
+.challenge-target-field > span:first-child {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.challenge-target-field input[type="number"] {
+  width: 56px;
+  border: none;
+  background: transparent;
+  padding: 10px 4px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.has-tooltip {
+  position: relative;
+}
+
+.has-tooltip .fa-circle-question {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  margin-left: 2px;
+}
+
+.custom-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: 260px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: break-word;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 40;
+}
+
+.has-tooltip:hover .custom-tooltip,
+.has-tooltip:focus-within .custom-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ====================================================
+   Responsive Polish for Tablet & Mobile (New Components + Fixes)
+   ==================================================== */
+
+/* Ensure flex children never overflow */
+.quick-add-bar input,
+.challenge-create-form input[type="text"],
+.challenge-main,
+.matrix-item-left {
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .streak-stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .modal-overlay {
+    align-items: flex-start;
+    padding: 16px 12px;
+  }
+
+  .focus-timer-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .focus-timer-controls {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .today-banner,
+  .challenges-header-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .today-progress-track {
+    max-width: 100%;
+  }
+
+  .challenge-summary-chip {
+    align-self: flex-start;
+  }
+
+  .heatmap-grid {
+    grid-template-columns: repeat(10, 1fr);
+    gap: 5px;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-right {
+    gap: 6px;
+  }
+
+  .streak-pill {
+    padding: 4px 9px;
+    font-size: 0.75rem;
+  }
+
+  /* Prevent task actions from overlapping task title on mobile */
+  .task-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .task-actions {
+    align-self: flex-end;
+    margin-top: 0;
+  }
+
+  /* Single-line horizontal scroll for quick-capture token chips */
+  .quick-hints-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .quick-hints-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hint-chip {
+    flex-shrink: 0;
+  }
+
+  /* Challenge form: full-width title, Goal Count + Add button on row 2 */
+  .challenge-create-form input[type="text"] {
+    flex: 1 1 100%;
+  }
+
+  .challenge-target-field {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+
+  .challenge-create-form button[type="submit"] {
+    flex: 1 1 auto;
+  }
+
+  /* Keep Goal Count tooltip inside viewport on mobile */
+  .custom-tooltip {
+    left: 0;
+    right: auto;
+  }
+
+  .challenge-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .challenge-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .trend-bars {
+    gap: 6px;
+  }
+
+  .trend-bar-label {
+    font-size: 0.65rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .today-banner .btn,
+  .challenge-presets-row {
+    width: 100%;
+  }
+
+  .streak-stats-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .streak-stat-box {
+    padding: 10px 12px;
+  }
+
+  .streak-stat-value {
+    font-size: 1.25rem;
+  }
+
+  .matrix-box {
+    padding: 12px;
+    min-height: 200px;
+  }
+}
+
+/* ====================================================
+   Enhanced Mobile UX (<= 640px & <= 480px)
+   ==================================================== */
+@media (max-width: 640px) {
+  /* Prevent iOS Safari zoom on input focus & improve touch targets */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="datetime-local"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .btn,
+  .filter-pill,
+  .tab-btn {
+    min-height: 40px;
+  }
+
+  /* Clean 2-row mobile header: Row 1 = Brand + Theme/Streak/User, Row 2 = Actions */
+  .header-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .header-right {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .auth-nav {
+    flex: 1;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .header-actions {
+    flex: 1;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  #btnNewTask {
+    flex: 1;
+    justify-content: center;
+  }
+
+  #btnNewTask span {
+    display: inline; /* Keep "+ New Task" label readable on mobile */
+  }
+
+  /* Native pill-style scrollable tabs on mobile */
+  .dashboard-tabs {
+    gap: 6px;
+    padding: 4px 0 8px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .tab-btn {
+    border-bottom: none;
+    border-radius: var(--radius-full);
+    padding: 7px 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.8rem;
+  }
+
+  .tab-btn.active {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+
+  /* Full-width task title + dedicated bottom action bar on mobile */
+  .task-item {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+
+  .task-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .task-title {
+    font-size: 0.98rem;
+    line-height: 1.35;
+  }
+
+  .task-actions {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .btn-task-action {
+    padding: 8px 11px;
+    font-size: 0.92rem;
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .quick-add-bar {
+    padding: 6px 8px 6px 12px;
+    min-height: 46px;
+  }
+
+  .matrix-showcase {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .showcase-card {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 400px) {
+  .matrix-showcase {
+    grid-template-columns: 1fr;
+  }
+
+  .streak-stats-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ====================================================
+   Mobile Clean Navbar & Slide-Out Drawer
+   ==================================================== */
+.mobile-menu-btn {
+  display: none !important;
+}
+
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(3px);
+  z-index: 140;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.mobile-drawer-backdrop.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mobile-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(300px, 84vw);
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-lg);
+  z-index: 150;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+}
+
+.mobile-drawer.show {
+  transform: translateX(0);
+}
+
+.mobile-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.mobile-drawer-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-drawer-user strong {
+  display: block;
+  font-size: 0.92rem;
+}
+
+.drawer-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.mobile-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drawer-section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 4px 8px;
+}
+
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.drawer-item:hover {
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-subtle);
+}
+
+.drawer-item i {
+  width: 18px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.drawer-item.danger {
+  color: var(--urgent-red);
+}
+
+.drawer-item.danger i {
+  color: var(--urgent-red);
+}
+
+@media (max-width: 768px) {
+  /* Single clean mobile header row: Brand | Streak + New Task + Hamburger */
+  .header-inner {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 8px 12px !important;
+    gap: 8px !important;
+  }
+
+  .header-right {
+    width: auto !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+  }
+
+  .auth-nav {
+    flex: 0 1 auto !important;
+    gap: 6px !important;
+  }
+
+  .header-right #btnThemeToggle,
+  .header-actions #btnRefresh,
+  .header-actions #btnPrint,
+  .auth-nav .user-menu {
+    display: none !important;
+  }
+
+  .mobile-menu-btn.is-auth {
+    display: inline-flex !important;
+  }
+
+  #btnNewTask {
+    flex: 0 0 auto !important;
+    padding: 8px 12px !important;
+  }
+
+  #btnNewTask span {
+    display: none !important;
+  }
+}
+
+/* ====================================================
+   Mobile Search Bar & Todo Card Polish (<= 640px)
+   ==================================================== */
+@media (max-width: 640px) {
+  /* Clean, borderless Search & Filter Toolbar (no box-in-a-box) */
+  .toolbar-card {
+    background: transparent;
+    border: none;
+    padding: 0;
+    gap: 8px;
+    border-radius: 0;
+    box-shadow: none;
+    margin-bottom: 14px;
+  }
+
+  .search-box {
+    border-radius: var(--radius-full);
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 0 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .filter-group {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px;
+  }
+
+  .filter-pill-wrapper {
+    flex: 1 1 auto;
+    border-radius: var(--radius-full);
+    padding: 3px;
+    background: var(--bg-surface);
+  }
+
+  .filter-pill {
+    border-radius: var(--radius-full);
+    font-size: 0.74rem;
+    padding: 5px 8px;
+    min-height: 32px;
+  }
+
+  .select-filter {
+    width: auto !important;
+    flex: 0 0 auto;
+    max-width: 118px;
+    border-radius: var(--radius-full);
+    height: 38px;
+    padding: 0 10px;
+    font-size: 0.76rem !important;
+    background: var(--bg-surface);
+  }
+
+  /* Modern Mobile Todo Card: Title -> Description -> Badges -> Bottom Action Bar */
+  .task-item {
+    border-radius: var(--radius-lg);
+    padding: 14px 14px 12px;
+    gap: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .task-details {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .task-header-row {
+    display: contents;
+  }
+
+  .task-title {
+    order: 1;
+    font-size: 0.98rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .task-description {
+    order: 2;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+
+  .task-meta-row {
+    order: 3;
+    gap: 6px;
+  }
+
+  .checkbox-circle {
+    width: 22px;
+    height: 22px;
+  }
+
+  .task-meta-row .badge {
+    font-size: 0.68rem;
+    padding: 3px 8px;
+    border-radius: var(--radius-full);
+    text-transform: none;
+    letter-spacing: 0.01em;
+  }
+
+  .task-actions {
+    order: 4;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 10px;
+    margin-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .btn-task-action {
+    flex: 1;
+    max-width: 52px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-subtle);
+  }
+}

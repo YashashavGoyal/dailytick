@@ -40,6 +40,27 @@ function getTodayDateKey(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+function applyTheme(theme) {
+  const normalized = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', normalized);
+  localStorage.setItem('dailytick_theme', normalized);
+
+  const btn = document.getElementById('btnThemeToggle');
+  if (btn) {
+    btn.innerHTML =
+      normalized === 'light'
+        ? '<i class="fa-solid fa-moon"></i>'
+        : '<i class="fa-solid fa-circle-half-stroke"></i>';
+    btn.title = normalized === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme';
+  }
+
+  const drawerThemeLabel = document.getElementById('drawerThemeLabel');
+  if (drawerThemeLabel) {
+    drawerThemeLabel.textContent =
+      normalized === 'light' ? 'Switch to Dark Theme' : 'Switch to Light Theme';
+  }
+}
+
 // ----------------------------------------------------
 // Toast Notifications
 // ----------------------------------------------------
@@ -143,6 +164,13 @@ function checkAuth() {
     userNameDisplay.textContent = displayName;
     userAvatar.textContent = displayName.charAt(0).toUpperCase();
 
+    const drawerName = document.getElementById('drawerUserName');
+    const drawerAvatar = document.getElementById('drawerUserAvatar');
+    const mobileMenuBtn = document.getElementById('btnMobileMenu');
+    if (drawerName) drawerName.textContent = displayName;
+    if (drawerAvatar) drawerAvatar.textContent = displayName.charAt(0).toUpperCase();
+    if (mobileMenuBtn) mobileMenuBtn.classList.add('is-auth');
+
     // Fetch and render initial task data
     fetchAndRender();
   } else {
@@ -150,6 +178,10 @@ function checkAuth() {
     guestView.style.display = 'block';
     authNav.style.display = 'none';
     appView.style.display = 'none';
+
+    const mobileMenuBtn = document.getElementById('btnMobileMenu');
+    if (mobileMenuBtn) mobileMenuBtn.classList.remove('is-auth');
+    closeMobileDrawer();
   }
 }
 
@@ -344,9 +376,10 @@ function renderMatrixBox(elementId, items = []) {
             ${task.status === 'completed' ? '<i class="fa-solid fa-check" style="font-size: 11px;"></i>' : ''}
           </div>
         </button>
-        <span class="matrix-item-title">${escapeHTML(task.title)}</span>
+        <span class="matrix-item-title clickable" onclick="openEditTaskModal('${task.id}')" title="Click to edit">${escapeHTML(task.title)}</span>
       </div>
       <div class="task-actions">
+        <span class="badge badge-priority" style="font-size: 0.65rem;">P${task.priority}</span>
         <button class="btn-task-action" onclick="openEditTaskModal('${task.id}')" title="Edit">
           <i class="fa-solid fa-pen"></i>
         </button>
@@ -364,6 +397,23 @@ function renderMatrixBox(elementId, items = []) {
 function renderTodayTasksList(tasks) {
   const container = document.getElementById('todayTasksList');
   if (!container) return;
+
+  const titleEl = document.getElementById('todayDateTitle');
+  if (titleEl) {
+    const todayLabel = new Date().toLocaleDateString(undefined, {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
+    titleEl.textContent = `My Day — ${todayLabel}`;
+  }
+
+  const doneCount = tasks.filter((t) => t.status === 'completed').length;
+  const pct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+  const barEl = document.getElementById('todayProgressBar');
+  const textEl = document.getElementById('todayProgressText');
+  if (barEl) barEl.style.width = `${pct}%`;
+  if (textEl) textEl.textContent = `${doneCount} of ${tasks.length} completed (${pct}%)`;
 
   if (tasks.length === 0) {
     container.innerHTML = `
@@ -529,11 +579,19 @@ function renderEfficiencyView(stats) {
 // Task Card HTML Builder
 function buildTaskItemHTML(task) {
   const isCompleted = task.status === 'completed';
-  const dueDateStr = task.dueDate ? formatDueDate(task.dueDate) : null;
+  const dueDateStr = task.dueDate ? formatDueDate(task.dueDate, isCompleted) : null;
   const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && !isCompleted;
+  const quadrantClass =
+    task.isImportant && task.isUrgent
+      ? 'q-do'
+      : task.isImportant
+        ? 'q-decide'
+        : task.isUrgent
+          ? 'q-delegate'
+          : 'q-delete';
 
   return `
-    <div class="task-item ${isCompleted ? 'completed' : ''}" id="task-${task.id}">
+    <div class="task-item ${quadrantClass} ${isCompleted ? 'completed' : ''}" id="task-${task.id}">
       <button class="task-check-btn" onclick="toggleTaskStatus('${task.id}', '${task.status}')">
         <div class="checkbox-circle">
           ${isCompleted ? '<i class="fa-solid fa-check" style="font-size: 12px;"></i>' : ''}
@@ -579,6 +637,8 @@ function buildTaskItemHTML(task) {
 
           <span class="badge badge-priority">Priority ${task.priority}</span>
 
+          ${task.status === 'in_progress' ? `<span class="badge badge-in-progress"><i class="fa-solid fa-spinner"></i> In Progress</span>` : ''}
+
           ${dueDateStr ? `<span class="badge badge-due ${isOverdue ? 'overdue' : ''}"><i class="fa-regular fa-calendar"></i> ${dueDateStr}</span>` : ''}
 
           ${task.estimatedTime ? `<span class="badge badge-priority"><i class="fa-regular fa-clock"></i> Est ${task.estimatedTime}m</span>` : ''}
@@ -594,9 +654,13 @@ function buildTaskItemHTML(task) {
   `;
 }
 
-function formatDueDate(isoStr) {
+function formatDueDate(isoStr, isCompleted = false) {
   const d = new Date(isoStr);
   const now = new Date();
+
+  if (isCompleted) {
+    return `Due ${d.toLocaleDateString()}`;
+  }
 
   if (d.getTime() < now.getTime()) {
     return `Overdue (${d.toLocaleDateString()})`;
@@ -771,6 +835,51 @@ document.getElementById('taskForm')?.addEventListener('submit', async (e) => {
 });
 
 // ----------------------------------------------------
+function insertQuickToken(token) {
+  const input = document.getElementById('quickAddInput');
+  if (!input) return;
+  const current = input.value.trim();
+  input.value = current ? `${current} ${token} ` : `${token} `;
+  input.focus();
+}
+
+async function applyChallengePreset(title, targetCount = 1) {
+  try {
+    await api('/challenges', {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        challengeDate: getTodayDateKey(),
+        targetCount,
+      }),
+    });
+    showToast(`Challenge "${title}" added!`);
+    await fetchAndRender();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function openMobileDrawer() {
+  document.getElementById('mobileDrawer')?.classList.add('show');
+  document.getElementById('mobileDrawerBackdrop')?.classList.add('show');
+  document.getElementById('mobileDrawer')?.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeMobileDrawer() {
+  document.getElementById('mobileDrawer')?.classList.remove('show');
+  document.getElementById('mobileDrawerBackdrop')?.classList.remove('show');
+  document.getElementById('mobileDrawer')?.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = 'auto';
+}
+
+function navigateTabFromDrawer(tabId) {
+  closeMobileDrawer();
+  const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+  btn?.click();
+}
+
 // ----------------------------------------------------
 // My Day, Daily Challenges, Focus Timer & Quick Capture
 // ----------------------------------------------------
@@ -1052,6 +1161,12 @@ document.getElementById('btnConfirmPrint')?.addEventListener('click', async () =
 // UI Events, Filters & Tabs Setup
 // ----------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
+  applyTheme(localStorage.getItem('dailytick_theme') || 'dark');
+  document.getElementById('btnThemeToggle')?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+
   checkAuth();
 
   // Navigation tab switching
@@ -1299,12 +1414,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 200);
   });
 
+  // Mobile Drawer Controls
+  document.getElementById('btnMobileMenu')?.addEventListener('click', openMobileDrawer);
+  document.getElementById('btnCloseMobileDrawer')?.addEventListener('click', closeMobileDrawer);
+  document.getElementById('mobileDrawerBackdrop')?.addEventListener('click', closeMobileDrawer);
+
+  document.getElementById('drawerThemeBtn')?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+  document.getElementById('drawerSyncBtn')?.addEventListener('click', async () => {
+    closeMobileDrawer();
+    const ok = await fetchAndRender();
+    if (ok) showToast('Synchronized with DailyTick');
+  });
+  document.getElementById('drawerPrintBtn')?.addEventListener('click', () => {
+    closeMobileDrawer();
+    openModal('printModal');
+  });
+  document.getElementById('drawerLogoutBtn')?.addEventListener('click', () => {
+    closeMobileDrawer();
+    logout();
+  });
+
   // Keyboard Shortcuts (N = New Task, / = Search or Quick Search Modal, Esc = Close Modals)
   document.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
     if (e.key === 'Escape') {
+      closeMobileDrawer();
       document.querySelectorAll('.modal-overlay.show').forEach((m) => {
         m.classList.remove('show');
       });
@@ -1317,6 +1456,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === 'n' || e.key === 'N') {
       e.preventDefault();
       openCreateTaskModal();
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      const chTabBtn = document.querySelector('.tab-btn[data-tab="challenges"]');
+      chTabBtn?.click();
+      setTimeout(() => document.getElementById('challengeTitleInput')?.focus(), 60);
     } else if (e.key === '/') {
       e.preventDefault();
       if (state.currentTab === 'all') {
